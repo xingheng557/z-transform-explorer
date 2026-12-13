@@ -21,6 +21,8 @@ main{max-width:1380px;margin:20px auto;padding:0 18px}.intro{display:flex;align-
 .fraction .numerator{display:block;border-bottom:1.5px solid currentColor;padding:0 7px 3px;max-width:100%;overflow-wrap:anywhere}
 .fraction .denominator{display:block;padding:3px 7px 0;max-width:100%;overflow-wrap:anywhere}
 .parts-line{margin-top:5px;gap:5px}.parts-line .fraction{font-family:Georgia,"Times New Roman",serif;font-size:14px;color:var(--ink)}
+.real-pole-sliders{display:grid;gap:7px;margin-top:10px}.slider-row{display:grid;grid-template-columns:120px minmax(100px,1fr) 60px;gap:10px;align-items:center;font-size:12px;color:var(--muted)}
+.slider-row input[type=range]{width:100%;min-width:0;padding:0;accent-color:var(--teal)}.slider-row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
 .controls{display:flex;gap:9px;align-items:end;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:4px}.field label{font-size:12px;color:var(--muted);font-weight:650}
 input,textarea,button{font:inherit;border:1px solid #cbd8e4;border-radius:8px;background:#fff;color:var(--ink)}
 input{padding:8px 9px;min-width:0;width:102px}textarea{resize:vertical;min-height:70px;width:100%;padding:9px 11px;font:15px/1.5 Consolas,monospace}
@@ -49,7 +51,8 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   <p class="hint">使用显式乘法 *，例如 z/((z-0.5)*(z-2))。支持 z^-1、括号和四则运算；手动输入限一至二阶，不同极点圆须有不同模长。</p>
   <h3>极点与幅度</h3>
   <div class="controls"><div class="field"><label for="pole1">极点 p₁</label><input type="number" id="pole1" step="any"></div><div class="field" id="pole2field"><label for="pole2">极点 p₂</label><input type="number" id="pole2" step="any"></div><div class="field"><label for="gain">整体幅度 ×</label><input type="number" id="gain" step="any" value="1"></div><button id="applyPoles">应用参数</button></div>
-  <p class="hint">在图中沿等模圆拖动极点；离开实轴时自动产生共轭极点。保留分子多项式与 ROC；“整体幅度”缩放分子。复极点请在图中编辑。</p>
+  <div id="realPoleSliders" class="real-pole-sliders" aria-label="实轴极点滑块"></div>
+  <p class="hint">在图中沿等模圆拖动以改变角度；位于实轴时，沿实轴拖动或使用滑块改变位置。离开实轴自动产生共轭极点；滑块不会跨过原点或相邻极点圆。</p>
   <h3>选择收敛域 ROC</h3><div id="rocButtons" class="buttonrow"></div>
   <p id="rocDetail" class="details"></p><p id="status" class="status" role="status" aria-live="polite"></p>
 </section>
@@ -193,6 +196,12 @@ root.ZMath={parse,fromRational,fromParts,changePole,rotatePole,replacePoles,samp
     $('zerosDetail').textContent='零点：'+(m.zeros.length?m.zeros.map(M.formatComplex).join('，'):'无有限零点')+'；极点：'+m.poles.map(M.formatComplex).join('，')+'。';
     $('explain').textContent='共轭极点 p、p* 的部分分式系数也互为共轭，时域两项合为实数振荡 2 Re[A·pⁿ]。ROC 按极点模长划分；改变 ROC 会重新分配各项的时域方向。常数项 C 对应 C·δ[n]。';
   }
+  function realPoleBounds(m,i) {
+    const r=m.radii[i],prev=i?m.radii[i-1]:0,next=i<m.radii.length-1?m.radii[i+1]:Infinity;
+    const low=prev?prev+Math.min(.02,(r-prev)/3):Math.min(.02,r/2);
+    const high=Number.isFinite(next)?next-Math.min(.02,(next-r)/3):Math.max(5,r+2);
+    return m.orbits[i].re>0?{min:low,max:high}:{min:-high,max:-low};
+  }
   function renderControls() {
     if(!expressionDirty)$('expression').value=formulaText(state.m);
     $('pole1').disabled=!!state.m.orbits[0].im;
@@ -206,6 +215,30 @@ root.ZMath={parse,fromRational,fromParts,changePole,rotatePole,replacePoles,samp
     $('undo').disabled=cursor===0;$('redo').disabled=cursor>=history.length-1;
     $('shortWindow').classList.toggle('active',state.from===-8);
     $('longWindow').classList.toggle('active',state.from===-16);
+    const sliders=$('realPoleSliders');sliders.replaceChildren();
+    state.m.orbits.forEach((p,i)=>{
+      const row=document.createElement('div');row.className='slider-row';
+      const label=document.createElement('label');label.textContent='p'+(i+1)+' 实轴位置';label.htmlFor='poleSlider'+i;
+      const input=document.createElement('input');input.type='range';input.id='poleSlider'+i;
+      input.setAttribute('aria-label','极点 p'+(i+1)+' 在实轴上的位置');
+      const value=document.createElement('output');
+      if(p.im){input.disabled=true;value.textContent='复极点';}
+      else{
+        const bounds=realPoleBounds(state.m,i);
+        input.min=String(bounds.min);input.max=String(bounds.max);input.step='any';input.value=String(p.re);
+        value.textContent=M.format(p.re);
+        input.oninput=()=>attempt(()=>{
+          const pos=Number(Number(input.value).toFixed(3));
+          const model=M.changePole(state.m,i,pos);
+          value.textContent=M.format(pos);render(model);
+        });
+        input.onchange=()=>attempt(()=>{
+          const pos=Number(Number(input.value).toFixed(3));
+          accept({...state,m:M.changePole(state.m,i,pos)},'实轴极点已更新；ROC、时域和频域已同步。');
+        });
+      }
+      row.append(label,input,value);sliders.appendChild(row);
+    });
     const r=$('rocButtons');r.replaceChildren();
     M.rocLabels(state.m).forEach((label,i)=>{
       const b=document.createElement('button');b.textContent=label;b.className=i===state.roc?'active':'';
@@ -241,7 +274,7 @@ root.ZMath={parse,fromRational,fromParts,changePole,rotatePole,replacePoles,samp
       make('path',{d:'M'+(x-6)+' '+(y-6)+'l12 12 M'+(x+6)+' '+(y-6)+'l-12 12',stroke:'#d95362','stroke-width':3,'stroke-linecap':'round'},g);
       text(g,x,y-21,'p'+(m.terms[i].orbit+1)+(p.im<0?'*':''),{'text-anchor':'middle',fill:'#b54956'});
       g.onpointerdown=e=>{
-        e.preventDefault();drag={index:m.terms[i].orbit,bound,preview:null};
+        e.preventDefault();drag={index:m.terms[i].orbit,bound,axis:Math.abs(p.im)<1e-7,preview:null};
         svg.setPointerCapture(e.pointerId);
       };
     });
@@ -325,10 +358,17 @@ root.ZMath={parse,fromRational,fromParts,changePole,rotatePole,replacePoles,samp
     const svg=$('zplot'),box=svg.getBoundingClientRect();
     const x=(e.clientX-box.left)*520/box.width,y=(e.clientY-box.top)*295/box.height;
     const angle=Math.atan2(147-y,x-260);
-    try {drag.preview=M.rotatePole(state.m,drag.index,angle);render(drag.preview)}
+    try {
+      if(drag.axis&&Math.abs(y-147)<10){
+        const limits=realPoleBounds(state.m,drag.index);
+        const pos=Math.min(limits.max,Math.max(limits.min,(x-260)/(120/drag.bound)));
+        drag.preview=M.changePole(state.m,drag.index,Number(pos.toFixed(3)));
+      }else drag.preview=M.rotatePole(state.m,drag.index,angle);
+      render(drag.preview);
+    }
     catch(_e) {drag.preview=null}
   };
-  function endDrag(){if(!drag)return;const m=drag.preview;drag=null;if(m)accept({...state,m},'极点沿等模圆移动；共轭极点、时域和频域已同步更新。');else render()}
+  function endDrag(){if(!drag)return;const m=drag.preview;drag=null;if(m)accept({...state,m},'极点位置已更新；ROC、时域和频域已同步。');else render()}
   $('zplot').onpointerup=endDrag;$('zplot').onpointercancel=endDrag;
   render();status('试着切换 ROC，或输入一个一至二阶有理式。');
 })();
