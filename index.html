@@ -16,6 +16,11 @@ main{max-width:1380px;margin:20px auto;padding:0 18px}.intro{display:flex;align-
 .card h2{font-size:17px;margin:0 0 12px}.card h3{font-size:13px;margin:17px 0 7px}
 .hint{font-size:12px;color:var(--muted);margin:6px 0}.formula{background:#f4f8fb;border:1px solid #e5edf3;padding:12px;border-radius:9px;overflow-wrap:anywhere;font:17px/1.6 Georgia,"Times New Roman",serif}
 .formula small{display:block;font:12px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:var(--muted);margin-top:4px}
+.formula-main,.parts-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.fraction{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;max-width:100%;line-height:1.3;text-align:center}
+.fraction .numerator{display:block;border-bottom:1.5px solid currentColor;padding:0 7px 3px;max-width:100%;overflow-wrap:anywhere}
+.fraction .denominator{display:block;padding:3px 7px 0;max-width:100%;overflow-wrap:anywhere}
+.parts-line{margin-top:5px;gap:5px}.parts-line .fraction{font-family:Georgia,"Times New Roman",serif;font-size:14px;color:var(--ink)}
 .controls{display:flex;gap:9px;align-items:end;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:4px}.field label{font-size:12px;color:var(--muted);font-weight:650}
 input,textarea,button{font:inherit;border:1px solid #cbd8e4;border-radius:8px;background:#fff;color:var(--ink)}
 input{padding:8px 9px;min-width:0;width:102px}textarea{resize:vertical;min-height:70px;width:100%;padding:9px 11px;font:15px/1.5 Consolas,monospace}
@@ -159,10 +164,28 @@ root.ZMath={parse,fromRational,fromParts,changePole,rotatePole,replacePoles,samp
     return 'x[n] = '+parts.join(' + ').replace(/\+ −/g,'− ');
   }
   function renderFormula(m,roc,preview) {
-    const f=$('formula');f.textContent='X(z) = '+formulaText(m);
+    const fraction=(n,d)=>{
+      const el=document.createElement('span');el.className='fraction';
+      const top=document.createElement('span'),bottom=document.createElement('span');
+      top.className='numerator';top.textContent=n;
+      bottom.className='denominator';bottom.textContent=d;
+      el.append(top,bottom);return el;
+    };
+    const f=$('formula');f.replaceChildren();
+    const main=document.createElement('div');main.className='formula-main';
+    const label=document.createElement('span');label.textContent='X(z) =';
+    main.append(label,fraction(M.polynomial(m.n),M.polynomial(m.d)));f.appendChild(main);
     const note=document.createElement('small');
-    note.textContent='部分分式：'+M.format(m.C)+m.terms.map(t=>
-      ' + ('+M.formatComplex(t.A)+')·z/(z−('+M.formatComplex(t.p)+'))').join('');
+    note.textContent='部分分式：';
+    const row=document.createElement('span');row.className='parts-line';
+    if(Math.abs(m.C)>1e-8){const constant=document.createElement('span');constant.textContent=M.format(m.C);row.appendChild(constant)}
+    m.terms.forEach(t=>{
+      const negative=Math.abs(t.A.im)<1e-8&&t.A.re<0;
+      if(row.childNodes.length||negative){const sign=document.createElement('span');sign.textContent=negative?'−':'+';row.appendChild(sign)}
+      const coefficient=negative?M.format(-t.A.re):t.A.im?'('+M.formatComplex(t.A)+')':M.format(t.A.re);
+      row.appendChild(fraction(coefficient+'·z','z−('+M.formatComplex(t.p)+')'));
+    });
+    note.appendChild(row);
     f.appendChild(note);
     $('sequence').textContent=sequenceText(m,roc);
     const sn=document.createElement('small');sn.textContent='双边 Z 变换 · ROC：'+M.rocLabels(m)[roc];$('sequence').appendChild(sn);
