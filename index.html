@@ -41,16 +41,16 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   <h3>输入 X(z)</h3>
   <textarea id="expression" spellcheck="false" aria-label="Z 变换有理式"></textarea>
   <div class="buttonrow"><button class="primary" id="applyExpression">应用表达式</button><button id="undo">撤销</button><button id="redo">重做</button></div>
-  <p class="hint">使用显式乘法 *，例如 z/((z-0.5)*(z-2))。支持 z^-1、括号和四则运算；暂限一至二阶、非零实极点、不同极点模长。</p>
+  <p class="hint">使用显式乘法 *，例如 z/((z-0.5)*(z-2))。支持 z^-1、括号和四则运算；手动输入限一至二阶，不同极点圆须有不同模长。</p>
   <h3>极点与幅度</h3>
   <div class="controls"><div class="field"><label for="pole1">极点 p₁</label><input type="number" id="pole1" step="any"></div><div class="field" id="pole2field"><label for="pole2">极点 p₂</label><input type="number" id="pole2" step="any"></div><div class="field"><label for="gain">整体幅度 ×</label><input type="number" id="gain" step="any" value="1"></div><button id="applyPoles">应用参数</button></div>
-  <p class="hint">移动极点时保留分子多项式，因此零点与分子增益保持不变；“整体幅度”会缩放分子。</p>
+  <p class="hint">在图中沿等模圆拖动极点；离开实轴时自动产生共轭极点。保留分子多项式与 ROC；“整体幅度”缩放分子。复极点请在图中编辑。</p>
   <h3>选择收敛域 ROC</h3><div id="rocButtons" class="buttonrow"></div>
   <p id="rocDetail" class="details"></p><p id="status" class="status" role="status" aria-live="polite"></p>
 </section>
 <section class="card">
   <h2>② Z 平面</h2><svg id="zplot" class="plot" viewBox="0 0 520 295" role="img" aria-label="零极点与收敛域图"></svg>
-  <div class="legend"><span><b class="color red">×</b> 极点（可沿实轴拖动）</span><span><b class="color blue">○</b> 零点</span><span>浅绿色：ROC；虚线：单位圆</span></div>
+  <div class="legend"><span><b class="color red">×</b> 极点（沿等模圆拖动，自动共轭）</span><span><b class="color blue">○</b> 零点</span><span>浅绿色：ROC；虚线：单位圆</span></div>
   <p id="zerosDetail" class="details"></p>
 </section>
 <section class="card">
@@ -66,221 +66,42 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   <h3>数学解释</h3><p id="explain" class="details"></p>
 </section>
 </div>
-<p class="foot">范围：双边 Z 变换；一至二阶有理式、实数非零单极点且模长各异。复极点、重极点、位于原点的极点及高阶函数会明确拒绝。图形只显示有限观察窗，收敛域边界不包含极点。</p>
+<p class="foot">范围：双边 Z 变换；手动输入一至二阶有理式，图上可将两个不同模长的极点各自转成共轭对（最多四阶）。重极点、零极点相消、原点极点及手动输入高阶函数会明确拒绝。图形只显示有限观察窗，收敛域边界不包含极点。</p>
 </main>
 <script>
-/* Z-Transform Explorer math core: real rational functions with at most two
-   simple nonzero real poles of distinct modulus. No eval or symbolic guessing. */
-(function (root) {
-  'use strict';
-  const EPS = 1e-9;
-  const trim = a => {
-    a = a.slice();
-    while (a.length > 1 && Math.abs(a[a.length - 1]) < EPS) a.pop();
-    return a.map(v => Math.abs(v) < EPS ? 0 : v);
-  };
-  const add = (a, b) => trim(Array.from({length: Math.max(a.length, b.length)}, (_, i) => (a[i] || 0) + (b[i] || 0)));
-  const neg = a => a.map(x => -x);
-  const mul = (a, b) => {
-    const r = Array(a.length + b.length - 1).fill(0);
-    a.forEach((x, i) => b.forEach((y, j) => r[i + j] += x * y));
-    return trim(r);
-  };
-  const zero = a => a.every(x => Math.abs(x) < EPS);
-  function divmod(a, b) {
-    a = trim(a); b = trim(b);
-    if (zero(b)) throw Error('分母不能为零。');
-    let q = Array(Math.max(1, a.length - b.length + 1)).fill(0), r = a.slice();
-    while (!zero(r) && r.length >= b.length) {
-      const k = r.length - b.length, c = r.at(-1) / b.at(-1);
-      q[k] += c;
-      r = add(r, neg(Array(k).fill(0).concat(b.map(x => x * c))));
-    }
-    return [trim(q), trim(r)];
-  }
-  function reduce(n, d) {
-    n = trim(n); d = trim(d);
-    if (zero(d)) throw Error('分母不能为零。');
-    if (zero(n)) return {n: [0], d: [1]};
-    let a = n, b = d;
-    for (let i = 0; i < 12 && !zero(b); i++) [a, b] = [b, divmod(a, b)[1]];
-    if (!zero(b)) throw Error('表达式次数过高。');
-    const nn = divmod(n, a), dd = divmod(d, a);
-    const scale = dd[0].at(-1);
-    return {n: trim(nn[0].map(x => x / scale)), d: trim(dd[0].map(x => x / scale))};
-  }
-  const rational = (n, d) => ({n, d});
-  const operate = (x, y, op) => {
-    let n, d;
-    if (op === '+') [n, d] = [add(mul(x.n, y.d), mul(y.n, x.d)), mul(x.d, y.d)];
-    if (op === '-') [n, d] = [add(mul(x.n, y.d), neg(mul(y.n, x.d))), mul(x.d, y.d)];
-    if (op === '*') [n, d] = [mul(x.n, y.n), mul(x.d, y.d)];
-    if (op === '/') [n, d] = [mul(x.n, y.d), mul(x.d, y.n)];
-    if (n.length > 12 || d.length > 12) throw Error('表达式次数过高。');
-    return reduce(n, d);
-  };
-  function parse(input) {
-    const s = input.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
-    if (!s || s.length > 220) throw Error('请输入不超过 220 字符的有理式。');
-    const tokens = s.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[zZ()+*\/^-]/g) || [];
-    if (tokens.join('') !== s) throw Error('仅支持数字、z、括号及 + − * / ^；乘法请写 *。');
-    let i = 0;
-    const take = t => tokens[i] === t ? (i++, true) : false;
-    function primary() {
-      if (take('(')) {
-        const a = expr();
-        if (!take(')')) throw Error('缺少右括号。');
-        return a;
-      }
-      const t = tokens[i++];
-      if (t === 'z' || t === 'Z') return rational([0, 1], [1]);
-      if (t !== undefined && /^(?:\d|\.)/.test(t)) {
-        const v = Number(t);
-        if (!Number.isFinite(v)) throw Error('数字超出范围。');
-        return rational([v], [1]);
-      }
-      throw Error('表达式缺少数字或 z。');
-    }
-    function power() {
-      let a = primary();
-      if (take('^')) {
-        const sign = take('-') ? -1 : (take('+'), 1), t = tokens[i++];
-        if (!/^\d+$/.test(t || '') || Number(t) > 4) throw Error('幂次只支持 -4 到 4 的整数。');
-        const e = sign * Number(t), original = a;
-        a = rational([1], [1]);
-        for (let k = 0; k < Math.abs(e); k++) a = operate(a, original, e < 0 ? '/' : '*');
-      }
-      return a;
-    }
-    function unary() {
-      if (take('+')) return unary();
-      if (take('-')) { const x = unary(); return rational(neg(x.n), x.d); }
-      return power();
-    }
-    function product() {
-      let a = unary();
-      while (tokens[i] === '*' || tokens[i] === '/') {
-        const op = tokens[i++]; a = operate(a, unary(), op);
-      }
-      return a;
-    }
-    function expr() {
-      let a = product();
-      while (tokens[i] === '+' || tokens[i] === '-') {
-        const op = tokens[i++]; a = operate(a, product(), op);
-      }
-      return a;
-    }
-    const parsed = expr();
-    const out = reduce(parsed.n, parsed.d);
-    if (i !== tokens.length) throw Error('表达式末尾有多余内容。');
-    return out;
-  }
-  function roots(a) {
-    a = trim(a);
-    if (zero(a)) return [];
-    if (a.length === 1) return [];
-    if (a.length === 2) return [{re: -a[0] / a[1], im: 0}];
-    if (a.length !== 3) throw Error('只支持最高二次的多项式。');
-    const [c, b, q] = a, disc = b * b - 4 * q * c;
-    if (disc >= -EPS) {
-      const h = Math.sqrt(Math.max(0, disc));
-      return [{re: (-b + h) / (2 * q), im: 0}, {re: (-b - h) / (2 * q), im: 0}];
-    }
-    const re = -b / (2 * q), im = Math.sqrt(-disc) / (2 * Math.abs(q));
-    return [{re, im}, {re, im: -im}];
-  }
-  function fromRational(raw) {
-    let {n, d} = reduce(raw.n, raw.d);
-    if (zero(n)) throw Error('零函数在本版不提供唯一的 ROC，请使用非零表达式。');
-    const order = d.length - 1;
-    if (order < 1 || order > 2 || n.length - 1 > order)
-      throw Error('支持一阶或二阶真/适当有理式；多项式部分只能是常数。');
-    let poles = roots(d);
-    if (poles.some(p => Math.abs(p.im) > 1e-7 || Math.abs(p.re) < 1e-6 || !Number.isFinite(p.re)))
-      throw Error('本版仅支持非零实极点。');
-    poles = poles.map(x => x.re).sort((a, b) => Math.abs(a) - Math.abs(b));
-    if (order === 2 && (Math.abs(poles[0] - poles[1]) < 1e-6 || Math.abs(Math.abs(poles[0]) - Math.abs(poles[1])) < 1e-6))
-      throw Error('两极点必须为不同模长的单极点。');
-    if ([...n, ...d].some(x => !Number.isFinite(x) || Math.abs(x) > 1e9))
-      throw Error('系数超出计算范围。');
-    const terms = poles.map(p => {
-      const np = n.reduceRight((v, c) => v * p + c, 0);
-      const deriv = d.slice(1).reduceRight((v, c, j) => v * p + c * (j + 1), 0);
-      return {p, A: np / (p * deriv)};
-    });
-    const limit = n.length === d.length ? n.at(-1) / d.at(-1) : 0;
-    const C = limit - terms.reduce((sum, t) => sum + t.A, 0);
-    return {n, d, C, terms, poles, zeros: roots(n)};
-  }
-  function fromParts(C, terms) {
-    let d = [1];
-    for (const {p} of terms) d = mul(d, [-p, 1]);
-    let n = d.map(v => C * v);
-    terms.forEach(({p, A}) => {
-      let quotient = divmod(d, [-p, 1])[0];
-      n = add(n, mul([0, A], quotient));
-    });
-    return fromRational({n, d});
-  }
-  function rocLabels(m) {
-    const r = m.poles.map(Math.abs);
-    return Array.from({length: r.length + 1}, (_, i) =>
-      i === 0 ? '|z| < ' + format(r[0]) :
-      i === r.length ? '|z| > ' + format(r.at(-1)) :
-      format(r[i - 1]) + ' < |z| < ' + format(r[i]));
-  }
-  function sample(m, roc, n) {
-    let v = n === 0 ? m.C : 0;
-    m.terms.forEach(({p, A}, i) => {
-      if (i < roc && n >= 0) v += A * Math.pow(p, n);
-      else if (i >= roc && n <= -1) v -= A * Math.pow(p, n);
-    });
-    return v;
-  }
-  function unitCircleInROC(m, roc) {
-    const r = m.poles.map(Math.abs), lo = roc ? r[roc - 1] : 0, hi = roc < r.length ? r[roc] : Infinity;
-    return lo < 1 - 1e-8 && 1 + 1e-8 < hi;
-  }
-  function response(m, w) {
-    const zr = Math.cos(w), zi = Math.sin(w);
-    let re = m.C, im = 0;
-    for (const {p, A} of m.terms) {
-      const x = zr - p, y = zi, den = x*x+y*y;
-      re += A*(zr*x+zi*y)/den;
-      im += A*(zi*x-zr*y)/den;
-    }
-    return {mag: Math.hypot(re, im), phase: Math.atan2(im, re)};
-  }
-  function format(v) {
-    if (!Number.isFinite(v)) return '∞';
-    if (Math.abs(v) < 5e-9) return '0';
-    return Number(v.toPrecision(6)).toString();
-  }
-  function polynomial(a) {
-    let out = '';
-    trim(a).forEach((v, i) => {
-      if (Math.abs(v) < EPS) return;
-      let piece = (i === 0 ? format(Math.abs(v)) : (Math.abs(Math.abs(v) - 1) < EPS ? '' : format(Math.abs(v))) + 'z' + (i > 1 ? '^' + i : ''));
-      out += (out ? (v < 0 ? ' - ' : ' + ') : (v < 0 ? '-' : '')) + piece;
-    });
-    return out || '0';
-  }
-  function changePole(m, index, p) {
-    const poles = m.poles.slice();
-    poles[index] = p;
-    return replacePoles(m, poles);
-  }
-  function replacePoles(m, poles) {
-    let d = [1];
-    poles.forEach(p => d = mul(d, [-p, 1]));
-    const out = fromRational({n: m.n, d});
-    if (out.poles.length !== m.poles.length || out.zeros.length !== m.zeros.length)
-      throw Error('极点与零点重合会发生相消，请换一个极点位置。');
-    return out;
-  }
-  root.ZMath = {parse, fromRational, fromParts, changePole, replacePoles, sample, rocLabels, unitCircleInROC, response, format, polynomial};
-})(typeof window !== 'undefined' ? window : globalThis);
+/* Deterministic rational Z-transform core with real poles and conjugate pairs. */
+(function(root){
+'use strict';
+const EPS=1e-9, c=(re,im=0)=>({re,im}), abs=z=>Math.hypot(z.re,z.im);
+const ca=(a,b)=>c(a.re+b.re,a.im+b.im),cm=(a,b)=>c(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
+const cd=(a,b)=>{const d=b.re*b.re+b.im*b.im;return c((a.re*b.re+a.im*b.im)/d,(a.im*b.re-a.re*b.im)/d)};
+const trim=a=>{a=a.slice();while(a.length>1&&Math.abs(a.at(-1))<EPS)a.pop();return a.map(v=>Math.abs(v)<EPS?0:v)};
+const add=(a,b)=>trim(Array.from({length:Math.max(a.length,b.length)},(_,i)=>(a[i]||0)+(b[i]||0)));
+const mul=(a,b)=>{const r=Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return trim(r)};
+const zero=a=>a.every(x=>Math.abs(x)<EPS);
+function divmod(a,b){a=trim(a);b=trim(b);if(zero(b))throw Error('分母不能为零。');let q=Array(Math.max(1,a.length-b.length+1)).fill(0),r=a.slice();while(!zero(r)&&r.length>=b.length){const k=r.length-b.length,v=r.at(-1)/b.at(-1);q[k]+=v;r=add(r,Array(k).fill(0).concat(b.map(x=>-x*v)))}return [trim(q),trim(r)]}
+function reduce(n,d){n=trim(n);d=trim(d);if(zero(d))throw Error('分母不能为零。');if(zero(n))return {n:[0],d:[1]};let a=n,b=d;for(let i=0;i<12&&!zero(b);i++)[a,b]=[b,divmod(a,b)[1]];if(!zero(b))throw Error('表达式次数过高。');const nn=divmod(n,a),dd=divmod(d,a),scale=dd[0].at(-1);return {n:trim(nn[0].map(x=>x/scale)),d:trim(dd[0].map(x=>x/scale))}}
+function operate(x,y,op){let n,d;if(op==='+')[n,d]=[add(mul(x.n,y.d),mul(y.n,x.d)),mul(x.d,y.d)];if(op==='-')[n,d]=[add(mul(x.n,y.d),mul(y.n,x.d).map(v=>-v)),mul(x.d,y.d)];if(op==='*')[n,d]=[mul(x.n,y.n),mul(x.d,y.d)];if(op==='/')[n,d]=[mul(x.n,y.d),mul(x.d,y.n)];if(n.length>12||d.length>12)throw Error('表达式次数过高。');return reduce(n,d)}
+function parse(input){const s=input.replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/\s+/g,'');if(!s||s.length>220)throw Error('请输入不超过 220 字符的表达式。');const tokens=s.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[zZ()+*\/^\-]/g)||[];if(tokens.join('')!==s)throw Error('只支持数字、z、括号及 + - * / ^；乘法请写 *。');let i=0;const take=t=>tokens[i]===t?(i++,true):false;function primary(){if(take('(')){const a=expr();if(!take(')'))throw Error('缺少右括号。');return a}const t=tokens[i++];if(t==='z'||t==='Z')return {n:[0,1],d:[1]};if(t!==undefined&&/^(?:\d|\.)/.test(t)){const v=Number(t);if(!Number.isFinite(v))throw Error('数字超出范围。');return {n:[v],d:[1]}}throw Error('表达式缺少数字或 z。')}function power(){let a=primary();if(take('^')){const sign=take('-')?-1:(take('+'),1),t=tokens[i++];if(!/^\d+$/.test(t||'')||Number(t)>4)throw Error('幂次只支持 -4 到 4 的整数。');const e=sign*Number(t),old=a;a={n:[1],d:[1]};for(let k=0;k<Math.abs(e);k++)a=operate(a,old,e<0?'/':'*')}return a}function unary(){if(take('+'))return unary();if(take('-')){const x=unary();return {n:x.n.map(v=>-v),d:x.d}}return power()}function product(){let a=unary();while(tokens[i]==='*'||tokens[i]==='/'){const op=tokens[i++];a=operate(a,unary(),op)}return a}function expr(){let a=product();while(tokens[i]==='+'||tokens[i]==='-'){const op=tokens[i++];a=operate(a,product(),op)}return a}const out=expr();if(i!==tokens.length)throw Error('表达式末尾有多余内容。');return reduce(out.n,out.d)}
+function roots(a){a=trim(a);if(zero(a)||a.length===1)return [];if(a.length===2)return [c(-a[0]/a[1])];if(a.length!==3)throw Error('手动输入暂支持最高二阶分母；图上可生成更高阶共轭极点。');const [v,b,q]=a,disc=b*b-4*q*v;if(disc>=-EPS){const h=Math.sqrt(Math.max(0,disc));return [c((-b+h)/(2*q)),c((-b-h)/(2*q))]}const re=-b/(2*q),im=Math.sqrt(-disc)/(2*Math.abs(q));return [c(re,im),c(re,-im)]}
+const evalPoly=(a,z)=>a.reduceRight((v,x)=>ca(cm(v,z),c(x)),c(0));
+function normalizeOrbits(orbits){const r=orbits.map(o=>{const re=Number(o.re),im=Math.abs(Number(o.im||0));if(!Number.isFinite(re)||!Number.isFinite(im)||Math.hypot(re,im)<1e-6)throw Error('极点须为有限的非零复数。');return c(re,im<1e-7?0:im)}).sort((a,b)=>abs(a)-abs(b));if(!r.length||r.length>2||r.some((p,i)=>i&&Math.abs(abs(p)-abs(r[i-1]))<1e-6))throw Error('目前支持一至两个不同模长的极点圆。');return r}
+const denominator=orbits=>orbits.reduce((d,o)=>mul(d,o.im?[abs(o)**2,-2*o.re,1]:[-o.re,1]),[1]);
+function construct(n,orbits){orbits=normalizeOrbits(orbits);const d=denominator(orbits);n=trim(n);if(zero(n))throw Error('零函数在本页不提供唯一的 ROC，请使用非零表达式。');if(n.length>d.length)throw Error('只支持真有理或分子次数不高于分母的函数。');if([...n,...d].some(x=>!Number.isFinite(x)||Math.abs(x)>1e9))throw Error('系数超出计算范围。');const poles=[],terms=[],dp=d.slice(1).map((v,i)=>v*(i+1));orbits.forEach((o,orbit)=>{for(const p of (o.im?[o,c(o.re,-o.im)]:[o])){const A=cd(evalPoly(n,p),cm(p,evalPoly(dp,p)));if(!Number.isFinite(A.re)||!Number.isFinite(A.im)||abs(A)<1e-8)throw Error('极点与零点重合，无法保持当前极点结构。');poles.push(p);terms.push({p,A,orbit})}});const limit=n.length===d.length?n.at(-1):0,C=limit-terms.reduce((v,t)=>v+t.A.re,0);return {n,d,C,terms,poles,orbits,radii:orbits.map(abs),zeros:roots(n)}}
+function fromRational(raw){const {n,d}=reduce(raw.n,raw.d),order=d.length-1;if(order<1||order>2)throw Error('手动输入支持一至二阶有理式。');const pp=roots(d);if(pp.length===2&&abs(c(pp[0].re-pp[1].re,pp[0].im-pp[1].im))<1e-6)throw Error('暂不支持重极点。');return construct(n,pp.filter(p=>p.im>=-1e-7))}
+function fromParts(C,terms){let d=[1];for(const {p} of terms)d=mul(d,[-p,1]);let n=d.map(v=>C*v);terms.forEach(({p,A})=>{n=add(n,mul([0,A],divmod(d,[-p,1])[0]))});return fromRational({n,d})}
+function format(v){if(!Number.isFinite(v))return '∞';if(Math.abs(v)<5e-9)return '0';return Number(v.toPrecision(6)).toString()}
+const formatComplex=z=>format(z.re)+(z.im?(z.im>0?' + ':' - ')+format(Math.abs(z.im))+'j':'');
+function polynomial(a){let out='';trim(a).forEach((v,i)=>{if(Math.abs(v)<EPS)return;const piece=i===0?format(Math.abs(v)):(Math.abs(Math.abs(v)-1)<EPS?'':format(Math.abs(v)))+'z'+(i>1?'^'+i:'');out+=(out?(v<0?' - ':' + '):(v<0?'-':''))+piece});return out||'0'}
+function rocLabels(m){const r=m.radii;return Array.from({length:r.length+1},(_,i)=>i===0?'|z| < '+format(r[0]):i===r.length?'|z| > '+format(r.at(-1)):format(r[i-1])+' < |z| < '+format(r[i]))}
+function sample(m,roc,n){let v=n===0?m.C:0;m.terms.forEach(({p,A,orbit})=>{if((orbit<roc&&n>=0)||(orbit>=roc&&n<=-1)){let power=c(1);if(n>=0)for(let i=0;i<n;i++)power=cm(power,p);else for(let i=0;i< -n;i++)power=cd(power,p);v+=(orbit<roc?1:-1)*cm(A,power).re}});return v}
+function unitCircleInROC(m,roc){const lo=roc?m.radii[roc-1]:0,hi=roc<m.radii.length?m.radii[roc]:Infinity;return lo<1-1e-8&&1+1e-8<hi}
+function response(m,w){const z=c(Math.cos(w),Math.sin(w)),v=cd(evalPoly(m.n,z),evalPoly(m.d,z));return {mag:abs(v),phase:Math.atan2(v.im,v.re)}}
+function replacePoles(m,poles){const out=construct(m.n,poles.map(p=>typeof p==='number'?c(p):p));if(out.zeros.length!==m.zeros.length)throw Error('极点与零点重合，请换一个位置。');return out}
+function changePole(m,index,p){const orbits=m.orbits.map(o=>c(o.re,o.im));orbits[index]=typeof p==='number'?c(p):p;return replacePoles(m,orbits)}
+function rotatePole(m,index,angle){if(!Number.isFinite(angle))throw Error('极点角度无效。');const r=m.radii[index],re=r*Math.cos(angle),im=r*Math.sin(angle),onAxis=Math.abs(im)<r*.012;return changePole(m,index,c(onAxis?(re>=0?r:-r):re,onAxis?0:Math.abs(im)))}
+root.ZMath={parse,fromRational,fromParts,changePole,rotatePole,replacePoles,sample,rocLabels,unitCircleInROC,response,format,formatComplex,polynomial};
+})(typeof window!=='undefined'?window:globalThis);
 
 </script>
 <script>
@@ -296,7 +117,7 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   let state = {m:M.fromRational(M.parse(presets.two)), roc:1, from:-8, to:12};
   let history = [state], cursor = 0, drag = null;
   let expressionDirty=false;
-  const clone = s => ({m:M.fromRational({n:s.m.n.slice(),d:s.m.d.slice()}),roc:s.roc,from:s.from,to:s.to});
+  const clone = s => ({m:M.replacePoles(s.m,s.m.orbits),roc:s.roc,from:s.from,to:s.to});
   const num = (id) => {
     const input = $(id), s = input.value.trim(), v = Number(s);
     if (!s || !Number.isFinite(v)) throw Error('请输入有效的有限数值。');
@@ -304,7 +125,7 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   };
   function status(msg, bad=false) {$('status').textContent=msg; $('status').classList.toggle('error',bad)}
   function accept(next, msg) {
-    next.roc = Math.min(Math.max(0,next.roc),next.m.poles.length);
+    next.roc = Math.min(Math.max(0,next.roc),next.m.radii.length);
     state=clone(next);
     history=history.slice(0,cursor+1);history.push(clone(state));cursor++;
     render();status(msg);
@@ -318,14 +139,21 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   }
   const line=(svg,x1,y1,x2,y2,stroke='#dce6ef',width=1)=>make('line',{x1,y1,x2,y2,stroke,'stroke-width':width},svg);
   const text=(svg,x,y,label,attrs={})=>make('text',{x,y,fill:'#66788e','font-size':11,...attrs},svg,label);
-  function formulaText(m) {return '('+M.polynomial(m.n)+') / ('+M.polynomial(m.d)+')'}
+  function formulaText(m) {
+    const explicit=a=>M.polynomial(a).replace(/(\d)z/g,'$1*z');
+    return '('+explicit(m.n)+') / ('+explicit(m.d)+')';
+  }
   function sequenceText(m,roc) {
     const parts=[];
     if(Math.abs(m.C)>1e-8)parts.push(M.format(m.C)+'·δ[n]');
-    m.terms.forEach(({p,A},i)=>{
-      if(Math.abs(A)<1e-8)return;
-      const v=i<roc?A:-A, u=i<roc?'u[n]':'u[−n−1]';
-      parts.push((v<0?'−':'')+M.format(Math.abs(v))+'·('+M.format(p)+')ⁿ'+u);
+    m.orbits.forEach((p,i)=>{
+      const A=m.terms.find(t=>t.orbit===i).A, right=i<roc, u=right?'u[n]':'u[−n−1]';
+      if(p.im){
+        parts.push((right?'':'−')+'2 Re[('+M.formatComplex(A)+')('+M.formatComplex(p)+')ⁿ]'+u);
+      }else{
+        const v=right?A.re:-A.re;
+        parts.push((v<0?'−':'')+M.format(Math.abs(v))+'·('+M.format(p.re)+')ⁿ'+u);
+      }
     });
     if(!parts.length)return 'x[n] = 0';
     return 'x[n] = '+parts.join(' + ').replace(/\+ −/g,'− ');
@@ -333,21 +161,24 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   function renderFormula(m,roc,preview) {
     const f=$('formula');f.textContent='X(z) = '+formulaText(m);
     const note=document.createElement('small');
-    note.textContent='部分分式：'+(Math.abs(m.C)>1e-8?M.format(m.C):'0')+
-      m.terms.map(t=>(t.A<0?' − ':' + ')+M.format(Math.abs(t.A))+'·z/(z−('+M.format(t.p)+'))').join('');
+    note.textContent='部分分式：'+M.format(m.C)+m.terms.map(t=>
+      ' + ('+M.formatComplex(t.A)+')·z/(z−('+M.formatComplex(t.p)+'))').join('');
     f.appendChild(note);
     $('sequence').textContent=sequenceText(m,roc);
     const sn=document.createElement('small');sn.textContent='双边 Z 变换 · ROC：'+M.rocLabels(m)[roc];$('sequence').appendChild(sn);
-    $('rocDetail').textContent=(preview?'拖动预览 · ':'')+'当前 ROC：'+M.rocLabels(m)[roc]+'。'+(roc===0?'左边序列。':roc===m.poles.length?'右边序列。':'双边序列。');
-    $('zerosDetail').textContent='零点：'+(m.zeros.length?m.zeros.map(z=>M.format(z.re)+(z.im? (z.im>0?'+':'')+M.format(z.im)+'j':'')).join('，'):'无有限零点')+'；极点：'+m.poles.map(M.format).join('，')+'。';
-    $('explain').textContent='每一项 A·z/(z−p) 在 |z|>|p| 时对应 A·pⁿu[n]；在 |z|<|p| 时对应 −A·pⁿu[−n−1]。常数项 C 对应 C·δ[n]。改变 ROC 会重新分配各项的时域方向。';
+    $('rocDetail').textContent=(preview?'拖动预览 · ':'')+'当前 ROC：'+M.rocLabels(m)[roc]+'。'+(roc===0?'左边序列。':roc===m.radii.length?'右边序列。':'双边序列。');
+    $('zerosDetail').textContent='零点：'+(m.zeros.length?m.zeros.map(M.formatComplex).join('，'):'无有限零点')+'；极点：'+m.poles.map(M.formatComplex).join('，')+'。';
+    $('explain').textContent='共轭极点 p、p* 的部分分式系数也互为共轭，时域两项合为实数振荡 2 Re[A·pⁿ]。ROC 按极点模长划分；改变 ROC 会重新分配各项的时域方向。常数项 C 对应 C·δ[n]。';
   }
   function renderControls() {
     if(!expressionDirty)$('expression').value=formulaText(state.m);
-    $('pole1').value=M.format(state.m.poles[0]);$('pole2').value=state.m.poles[1]===undefined?'':M.format(state.m.poles[1]);
-    $('pole2field').hidden=state.m.poles.length<2;$('gain').value='1';
-    $('timeA').value=state.m.poles.length===1?M.format(state.m.terms[0].A):'';
-    $('timeP').value=state.m.poles.length===1?M.format(state.m.poles[0]):'';
+    $('pole1').disabled=!!state.m.orbits[0].im;
+    $('pole1').value=state.m.orbits[0].im?'':M.format(state.m.orbits[0].re);
+    $('pole2').disabled=state.m.orbits.length<2||!!state.m.orbits[1].im;
+    $('pole2').value=state.m.orbits.length<2||state.m.orbits[1].im?'':M.format(state.m.orbits[1].re);
+    $('pole2field').hidden=state.m.orbits.length<2;$('gain').value='1';
+    $('timeA').value=state.m.orbits.length===1&&!state.m.orbits[0].im?M.format(state.m.terms[0].A.re):'';
+    $('timeP').value=state.m.orbits.length===1&&!state.m.orbits[0].im?M.format(state.m.orbits[0].re):'';
     $('applyTime').disabled=false;
     $('undo').disabled=cursor===0;$('redo').disabled=cursor>=history.length-1;
     $('shortWindow').classList.toggle('active',state.from===-8);
@@ -361,11 +192,11 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   function drawZ(m,roc) {
     const svg=$('zplot');svg.replaceChildren();
     const w=520,h=295,cx=260,cy=147;
-    const bound=drag?.bound || Math.max(2.5,...m.poles.map(p=>Math.abs(p)*1.22),...m.zeros.map(z=>Math.hypot(z.re,z.im)*1.16));
-    const unit=120/bound, radius=m.poles.map(Math.abs);
+    const bound=drag?.bound || Math.max(2.5,...m.radii.map(r=>r*1.22),...m.zeros.map(z=>Math.hypot(z.re,z.im)*1.16));
+    const unit=120/bound, radius=m.radii;
     make('rect',{x:0,y:0,width:w,height:h,fill:'#f8fbfe'},svg);
     const disk=(r,fill,stroke='none',dash='')=>make('circle',{cx,cy,r:r*unit,fill,stroke,'stroke-dasharray':dash},svg);
-    if(roc===m.poles.length){
+    if(roc===m.radii.length){
       make('rect',{x:0,y:0,width:w,height:h,fill:'#dff4ed'},svg);
       disk(radius.at(-1),'#f8fbfe');
     } else {
@@ -381,13 +212,13 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
       make('circle',{cx:x,cy:y,r:6,fill:'#fff',stroke:'#3468c9','stroke-width':2.5},svg);
     });
     m.poles.forEach((p,i)=>{
-      const x=cx+p*unit;
-      const g=make('g',{style:'cursor:ew-resize;touch-action:none'},svg);
-      make('circle',{cx:x,cy,r:18,fill:'transparent'},g);
-      make('path',{d:'M'+(x-6)+' '+(cy-6)+'l12 12 M'+(x+6)+' '+(cy-6)+'l-12 12',stroke:'#d95362','stroke-width':3,'stroke-linecap':'round'},g);
-      text(g,x,cy-21,'p'+(i+1),{'text-anchor':'middle',fill:'#b54956'});
+      const x=cx+p.re*unit,y=cy-p.im*unit;
+      const g=make('g',{style:'cursor:grab;touch-action:none'},svg);
+      make('circle',{cx:x,cy:y,r:18,fill:'transparent'},g);
+      make('path',{d:'M'+(x-6)+' '+(y-6)+'l12 12 M'+(x+6)+' '+(y-6)+'l-12 12',stroke:'#d95362','stroke-width':3,'stroke-linecap':'round'},g);
+      text(g,x,y-21,'p'+(m.terms[i].orbit+1)+(p.im<0?'*':''),{'text-anchor':'middle',fill:'#b54956'});
       g.onpointerdown=e=>{
-        e.preventDefault();drag={index:i,bound,preview:null};
+        e.preventDefault();drag={index:m.terms[i].orbit,bound,preview:null};
         svg.setPointerCapture(e.pointerId);
       };
     });
@@ -438,18 +269,18 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   }
   $('applyExpression').onclick=()=>attempt(()=>{
     const m=M.fromRational(M.parse($('expression').value));
-    const roc=m.poles.length===state.m.poles.length?state.roc:m.poles.length;
+    const roc=m.radii.length===state.m.radii.length?state.roc:m.radii.length;
     expressionDirty=false;
     accept({...state,m,roc},'表达式已解析并同步更新。');
   });
   $('expression').addEventListener('input',()=>{expressionDirty=true});
   $('expression').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('applyExpression').click()});
   $('applyPoles').onclick=()=>attempt(()=>{
-    const old=state.m.poles, poles=[num('pole1'),...(old.length===2?[num('pole2')]:[])];
+    const poles=state.m.orbits.map((p,i)=>p.im?p:num('pole'+(i+1)));
     const gain=num('gain');
     if(Math.abs(gain)<1e-12)throw Error('零函数的 ROC 在本版不唯一，整体幅度不能为零。');
     let m=M.replacePoles(state.m,poles);
-    m=M.fromRational({n:m.n.map(x=>x*gain),d:m.d});
+    m=M.replacePoles({...m,n:m.n.map(x=>x*gain)},m.orbits);
     accept({...state,m},'极点、零点与序列已同步。');
   });
   $('applyTime').onclick=()=>attempt(()=>{
@@ -468,12 +299,13 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
   $('shortWindow').onclick=()=>windowSize(-8,12);$('longWindow').onclick=()=>windowSize(-16,24);
   $('zplot').onpointermove=e=>{
     if(!drag)return;
-    const svg=$('zplot'),box=svg.getBoundingClientRect(),x=(e.clientX-box.left)*520/box.width;
-    const p=Math.round((x-260)/(120/drag.bound)*100)/100;
-    try {drag.preview=M.changePole(state.m,drag.index,p);render(drag.preview)}
+    const svg=$('zplot'),box=svg.getBoundingClientRect();
+    const x=(e.clientX-box.left)*520/box.width,y=(e.clientY-box.top)*295/box.height;
+    const angle=Math.atan2(147-y,x-260);
+    try {drag.preview=M.rotatePole(state.m,drag.index,angle);render(drag.preview)}
     catch(_e) {drag.preview=null}
   };
-  function endDrag(){if(!drag)return;const m=drag.preview;drag=null;if(m)accept({...state,m},'极点已移动；分子与零点保持不变。');else render()}
+  function endDrag(){if(!drag)return;const m=drag.preview;drag=null;if(m)accept({...state,m},'极点沿等模圆移动；共轭极点、时域和频域已同步更新。');else render()}
   $('zplot').onpointerup=endDrag;$('zplot').onpointercancel=endDrag;
   render();status('试着切换 ROC，或输入一个一至二阶有理式。');
 })();
