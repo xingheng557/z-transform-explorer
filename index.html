@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Z-Transform Explorer · 变换实验室</title>
+<title>Z-Transform Explorer · V5.0</title>
 <style>
 :root{--navy:#11253c;--ink:#203048;--muted:#65758c;--teal:#087e75;--teal-light:#dff4ef;--red:#d95362;--blue:#3468c9;--line:#dce5ee;--bg:#f1f5f9}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
@@ -58,9 +58,35 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 .view:nth-child(n+3){border-top:1px solid var(--line)}
 @media(min-width:1121px){.view:nth-child(odd){padding-right:20px;border-right:1px solid var(--line)}.view:nth-child(even){padding-left:20px}}
 @media(max-width:1120px){.view+.view{border-top:1px solid var(--line)}}
+#rocLab,#pairs,#steps{margin-top:16px;border-top:3px solid var(--teal);scroll-margin-top:12px}
+#toc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+#toc a,aside a{color:#0b6863;text-decoration:none;background:#e3f2ef;padding:6px 10px;border-radius:7px;font-weight:600;font-size:13px}
+#toc a:hover,aside a:hover{background:#cdebe4}
+#toc a:first-child{background:var(--teal);color:white}
+#side nav{display:grid;gap:6px;margin-bottom:16px}
+#rocCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,266px),1fr));gap:12px;margin-top:12px}
+.candidate{min-width:0;padding:12px;border:1px solid var(--line);border-radius:11px}
+.candidate.selected{border-color:var(--teal);background:#f3fbf8;box-shadow:inset 0 2px var(--teal)}
+.candidate button{width:100%;font-size:14px}
+.candidate .formula{font-size:14px;background:white;padding:8px}
+.candidate .plot{touch-action:auto}
+.candidate .details{margin:8px 0}
+#rocHover{min-height:22px;color:var(--teal);font-size:13px}
+#zplot{cursor:crosshair}
+#pairs .formula,#steps .formula{margin:9px 0}
+#pairChoice{font-weight:600}#pairWork{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+#pairWork h3{margin-top:4px}
+#pairWork ol,#proof{padding-left:22px;margin:6px 0}
+#proof li,#pairWork li{padding:4px 0 6px 6px;overflow-wrap:anywhere}
+#proof li::marker,#pairWork li::marker{font-weight:bold;color:var(--teal)}
+#proof .fraction{margin:5px}
+#pairErr{color:#ac3939}
+#sameScale{width:auto;accent-color:var(--teal)}
+@media(max-width:760px){#pairWork{display:block}#toc a{padding:6px 8px}}
 </style></head><body>
 <header><button id="vers">版本 ☰</button><h1>Z-Transform Explorer <span id="badge" style="font-size:15px;color:#8bdfcf"></span></h1><p>信号与系统　/　第十章　·　双边 Z 变换</p></header>
 <main><div style="min-width:0">
+<nav id="toc" aria-label="实验导航"><a href="#analysis">原信号分析</a><a href="#rocLab">ROC 对比</a><a href="#steps">逆变换推导</a><a href="#pairs">典型变换对</a><a href="#lab">性质实验室</a></nav>
 <div class="intro"><div class="buttonrow" id="presets"></div><div><button id="undo">撤销</button> <button id="redo">重做</button></div></div>
 <div id="msg" role="status"></div>
 <section class="card" id="analysis" aria-labelledby="analysisTitle"><h2 id="analysisTitle">原信号分析</h2>
@@ -77,7 +103,7 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 <input class="wide" id="xs" aria-label="有限序列样值" value="1, 2, 3, 2, 1"><p class="hint">按 n 递增输入，逗号或空格分隔。最多 13 项，索引 −12 到 12。</p></div>
 <div class="view"><h3>Z 平面</h3><svg class="plot" id="zplot" viewBox="0 0 520 295" aria-label="原信号零极点图"></svg>
 <div id="sliders" class="real-pole-sliders"></div>
-<p class="details" id="points"></p><div class="legend"><span class="red">× 极点</span><span class="blue">○ 零点</span>绿色为 ROC，虚线为单位圆</div>
+<div id="rocHover" class="hint"></div><p class="details" id="points"></p><div class="legend"><span class="red">× 极点</span><span class="blue">○ 零点</span>绿色为 ROC，虚线为单位圆</div>
 <div id="editor"><div class="buttonrow"><select id="pick" aria-label="选择零极点"></select><button id="remove">删除所选</button></div>
 <div class="controls"><label>实部<input id="re" type="number" step="any"></label><label>虚部<input id="im" type="number" step="any"></label><label>重数<input id="count" type="number" min="1" value="1"></label></div>
 <div class="buttonrow"><button id="edit">更新所选</button><button id="addP">＋ 极点</button><button id="addZ">＋ 零点</button></div></div>
@@ -89,6 +115,21 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 <details open><summary>逆变换说明</summary><div id="explain" class="details"></div></details></div>
 </div>
 </section>
+<section id="rocLab" class="card">
+<div class="intro"><h2>收敛域实验室</h2><label><input id="sameScale" type="checkbox"> 统一时域纵轴</label></div>
+<p class="hint">各图共用同一个 X(z)。选择收敛域可同步切换原信号。默认各图独立缩放，左上角标出幅值范围。</p>
+<div id="rocSummary" class="details"></div><div id="rocCards"></div>
+</section>
+<section id="steps" class="card"><h2>原信号的逆 Z 变换推导</h2><ol id="proof"></ol>
+<p class="hint">C(m, r) 表示组合数。u[0] = 1。系数按两位小数显示，计算使用原精度。</p></section>
+<section id="pairs" class="card"><h2>典型变换对</h2>
+<div class="controls"><select id="pairChoice" aria-label="典型变换对"></select>
+<label id="aLabel">底数 a<input type="number" step="0.05" value="0.80" id="pa"></label>
+<label id="wLabel">角频率 ω₀ / π<input type="number" step="0.05" value="0.25" id="pw"></label>
+<label id="nLabel">长度 N<input type="number" step="1" min="1" max="12" value="5" id="pn"></label>
+<button class="primary" id="loadPair">载入原信号</button></div>
+<p id="pairErr" role="status"></p><div id="pairWork"><div><h3>变换对预览</h3><div id="pairEq" class="formula"></div><p id="pairRoc" class="details"></p></div><div><h3>正变换推导</h3><ol id="pairProof"></ol></div></div>
+<p class="hint">修改参数先预览。点击“载入原信号”后，可在上方拖动零极点，或在性质实验室继续变换。</p></section>
 <section id="lab" class="card"><h2>Z 变换性质实验室</h2>
 <div class="buttonrow" id="ops"></div>
 <div id="second"><label>第二个信号 H(z)<input class="wide" id="h" value="z/(z-0.50)"></label><div class="buttonrow"><button id="setH">载入 H(z)</button><select id="hroc" aria-label="第二信号收敛域"></select></div><p id="hseq" class="details"></p></div>
@@ -97,7 +138,7 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 <div id="identity"></div><p id="reason" class="details"></p>
 <div id="modes" class="buttonrow"></div><div id="compare"></div></section>
 <p class="foot">实系数有理式 · 共轭成对编辑 · 自动约分。极点圆不属于 ROC。超出阶数或数值校验失败时保留原信号。</p></div>
-<aside class="card" id="side"><h2>更新记录</h2><div id="versions"></div><button class="primary" id="jump">前往性质实验 ↓</button><button id="close" hidden>收起侧栏</button></aside>
+<aside class="card" id="side"><nav><a href="#analysis">原信号分析</a><a href="#rocLab">ROC 对比</a><a href="#steps">逆变换推导</a><a href="#pairs">典型变换对</a><a href="#lab">性质实验室</a></nav><h2>更新记录</h2><div id="versions"></div><button id="close" hidden>收起侧栏</button></aside>
 </main><script>
 const EPS=1e-9, c=(re,im=0)=>({re,im}), abs=z=>Math.hypot(z.re,z.im);
 const ca=(a,b)=>c(a.re+b.re,a.im+b.im),cm=(a,b)=>c(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
@@ -267,8 +308,8 @@ const M={format,unitCircleInROC:unit,response};
     text(svg,49,184,'相位（−π 至 π）',{fill:'#3468c9'});
   }
 
-const versions=['3.0','3.1','4.0','4.1'],titles=['序列与重极点','零极点编辑','性质实验室','动态对比'];
-const notes=['加入有限长序列、原点极点、重极点和多项式部分的逆变换。试试切换重极点的内外 ROC。','新增零极点拖动、增删和重数编辑。用图下滑块改变半径、角度和实轴位置。','新增时移、反转、指数加权、乘以 n、线性和卷积。可将结果继续用于下一次变换。','新增分屏、叠加对比和参数播放。两图共用刻度，便于对照零极点、ROC 和时域样值。'];
+const versions=['3.0','3.1','4.0','4.1','5.0'],titles=['序列与重极点','零极点编辑','性质实验室','动态对比','收敛域与推导'];
+const notes=['加入有限长序列、原点极点、重极点和多项式部分的逆变换。试试切换重极点的内外 ROC。','新增零极点拖动、增删和重数编辑。用图下滑块改变半径、角度和实轴位置。','新增时移、反转、指数加权、乘以 n、线性和卷积。可将结果继续用于下一次变换。','新增分屏、叠加对比和参数播放。两图共用刻度，便于对照零极点、ROC 和时域样值。','对比所有合法 ROC，点击 Z 平面切换收敛域。新增 10 组典型变换对和随信号更新的逆变换推导。'];
 let sel='P0',start=-8,end=12,history=[],pos=-1,S,Y,H={m:model(parse('z/(z-0.5)')),i:1},timer,op='shift',mode=0,drag;
 function msg(s='',bad=false){$('msg').textContent=s;$('msg').className=bad?'error':''}
 function attempt(f){try{f()}catch(e){msg(e.message,true)}}
@@ -359,9 +400,9 @@ function paint(s,B){
  const {m,i}=s;
  $('formula').innerHTML=formula(m);$('sequence').innerHTML=seq(s);
  $('points').textContent=list(m);plane('zplot',s,null,B);stem('stem',[vals(s)]);drawFrequency(m,i);
- $('kind').textContent=roc(m,i)+'　·　'+(!m.r.length?'有限长':!i?'左边序列':i===m.r.length?'右边序列':'双边序列');
+ $('kind').textContent=roc(m,i)+'　·　'+support(m,i);
  $('explain').innerHTML='多项式项 zᵏ 对应 δ[n+k]。原点项 z⁻ᵏ 对应 δ[n−k]。C 表示组合数，u[0] = 1。<br>'+m.terms.filter(t=>abs(t.p)).map(({p,k,A})=>frac(C(A),'(z − ('+C(p)+'))<sup>'+k+'</sup>')+(p.im?' 及共轭项':'')+' → '+(abs(p)<interval(m,i)[1]-1e-8?'向右展开':'向左展开')).join('<br>');
- lab(s)
+ lab(s);compareROC(s);derive(s)
 }
 
 function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
@@ -535,6 +576,142 @@ $('play').onclick=()=>{
    if(step>= (has?42:8))stop()
  },has?320:1100)
 };
+// Classify support by the tails, including finite advances and delays.
+function support(m,i){
+ if(!m.r.length)return '有限长序列';
+ if(!i)return '左边序列';
+ return i===m.r.length?'右边序列':'双边序列'
+}
+function selectROC(i){
+ if(i!==S.i)commit({m:S.m,i},'已切换 ROC，X(z) 保持不变。')
+}
+function compareROC(s){
+ const {m,i}=s,states=Array.from({length:m.r.length+1},(_,i)=>({m,i}));
+ const rows=states.map(vals),lim=$('sameScale').checked?Math.max(.01,...rows.flat().map(Math.abs)):null;
+ const inside=states.findIndex(x=>unit(m,x.i));
+ $('rocSummary').textContent=states.length+' 个合法收敛域 · '+(inside<0?'单位圆上有极点，所有候选均不包含整个单位圆。':'只有 '+roc(m,inside)+' 包含整个单位圆，频率响应可用。');
+ const root=$('rocCards');root.replaceChildren();
+ states.forEach((x,j)=>{
+  const box=document.createElement('div');box.className='candidate'+(i===j?' selected':'');
+  box.id='region'+j;root.append(box);
+  const choice=btn(box.id,(i===j?'✓ ':'')+roc(m,j),()=>selectROC(j),i===j);
+  choice.setAttribute('aria-pressed',String(i===j));
+  const note=document.createElement('p');note.className='details';
+  note.textContent=support(m,j)+' · '+(unit(m,j)?'包含单位圆':'不含完整单位圆');box.append(note);
+  for(const kind of ['circle','wave'])make('svg',{id:kind+j,class:'plot',viewBox:'0 0 520 295','aria-label':roc(m,j)+(kind==='circle'?' 收敛域':' 时域序列')},box);
+  plane('circle'+j,x);stem('wave'+j,[rows[j]],lim);
+  const result=document.createElement('div');result.className='formula';result.innerHTML=seq(x);box.append(result)
+ })
+}
+$('sameScale').onchange=()=>compareROC(S);
+function regionAt(e){
+ const svg=$('zplot'),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+ const r=Math.hypot(pt.x-260,pt.y-147)*Number(svg.dataset.bound)/120;
+ if(S.m.r.some(a=>near(a,r))||(!S.m.d[0]&&near(r,0)))return -1;
+ return S.m.r.filter(a=>a<r).length
+}
+function hoverROC(e){
+ if(drag||e.target.closest('g'))return;
+ const j=regionAt(e);
+ $('rocHover').textContent=j<0?'极点圆不在 ROC 内。':'点击选择 '+roc(S.m,j)+' · '+support(S.m,j)+(unit(S.m,j)?' · 包含单位圆':' · 不含完整单位圆');
+ document.querySelectorAll('#rocs button').forEach((b,k)=>b.style.outline=k===j?'2px solid #62bbab':'')
+}
+function clearHover(){
+ $('rocHover').textContent='点击图中空白区域选择 ROC，拖动 × 或 ○ 调整极点或零点。';
+ document.querySelectorAll('#rocs button').forEach(b=>b.style.outline='')
+}
+$('zplot').addEventListener('pointermove',hoverROC);
+$('zplot').addEventListener('pointerleave',clearHover);
+$('zplot').addEventListener('pointerdown',e=>{
+ if(drag||e.button!==0||e.target.closest('g'))return;
+ const j=regionAt(e);if(j>=0)selectROC(j);clearHover()
+});
+function derive(s){
+ const {m,i}=s,parts=[],rules=[];
+ if(!zero(m.q)){
+  parts.push(pretty(m.q));
+  rules.push('多项式部分 '+pretty(m.q)+' 中，每个 z<sup>k</sup> 对应 δ[n+k]，常数对应 δ[n]。')
+ }
+ for(const {p,k,A} of m.terms){
+  const right=abs(p)<interval(m,i)[1]-1e-8;
+  const den=(abs(p)?'(z − ('+C(p)+'))':'z')+(k===1?'':'<sup>'+k+'</sup>');
+  const term=frac(C(A),den);
+  parts.push(term+(p.im?' + 共轭系数与共轭极点对应项':''));
+  if(!abs(p)){rules.push(term+' ↔ '+C(A)+'δ[n−'+k+']');continue}
+  const exponent=k===1?'':'<sup>−'+k+'</sup>';
+  const base=right?'1 − pz<sup>−1</sup>':'1 − z/p';
+  const expansion=(right?'z<sup>−'+k+'</sup>':'(−p)<sup>−'+k+'</sup>')+(k===1?frac('1',base):'('+base+')'+exponent);
+  rules.push('p = '+C(p)+'，|p| = '+F(abs(p))+'。'+(right?'ROC 位于该圆外，按 z⁻¹ 展开':'ROC 位于该圆内，按 z 展开')+'。<br>'+term+' = ('+C(A)+') · '+expansion+'，对应 '+(right?'n ≥ '+k:'n ≤ 0')+' 的项。'+(p.im?'共轭两项相加取两倍实部。':''))
+ }
+ const lines=['确定收敛域。'+list(m)+'。当前选择 '+roc(m,i)+'，对应'+support(m,i)+'。',
+ '先做多项式除法，再按极点重数展开。<div class="formula">X(z) = '+(parts.join(' + ')||'0')+'</div>'];
+ if(m.terms.some(t=>abs(t.p)))lines.push('使用幂级数 (1−q)<sup>−k</sup> = ∑<sub>l=0</sub><sup>∞</sup> C(l+k−1, k−1)q<sup>l</sup>，要求 |q| &lt; 1。'+(m.terms.some(t=>t.k>1)?' 对 h 重极点 p，先令 G(z)=(z−p)<sup>h</sup>X(z)，第 k 阶分式系数为 G<sup>(h−k)</sup>(p)/(h−k)!。':' 单极点的系数由 A = lim<sub>z→p</sub> (z−p)X(z) 得到。'));
+ lines.push(...rules,'比较 z<sup>−n</sup> 的系数并合并各项。<div class="formula">'+seq(s)+'</div>');
+ $('proof').innerHTML=lines.map(x=>'<li>'+x+'</li>').join('')
+}
+const pairs=[
+ ['单位冲激','impulse'],['单位阶跃','step'],['右边指数','right'],['左边指数','left'],['双边指数','both'],['斜坡序列','ramp'],['有限矩形脉冲','rect'],['正弦序列','sin'],['余弦序列','cos'],['衰减振荡','decay']
+];
+for(const [label,key] of pairs)$('pairChoice').add(new Option(label,key));
+$('pairChoice').value='right';
+function pairData(key,a,w,N){
+ const geom='利用 ∑<sub>l=0</sub><sup>∞</sup> q<sup>l</sup> = 1/(1−q)，要求 |q| &lt; 1。';
+ let m,i=0,x,lines;
+ if(key==='impulse'){
+  m=finite([1],0);x='δ[n]';lines=['代入定义 ∑ δ[n]z<sup>−n</sup>。','只有 n = 0 的一项为 1，故 X(z) = 1。']
+ }else if(key==='rect'){
+  if(!Number.isInteger(N)||N<1||N>12)err('长度 N 必须为 1 至 12 的整数。');
+  m=finite(Array(N).fill(1),0);x='u[n] − u[n−'+N+']';
+  lines=['非零区间为 0 ≤ n ≤ '+(N-1)+'。','对 ∑<sub>n=0</sub><sup>'+(N-1)+'</sup> z<sup>−n</sup> 求和得 '+frac('1 − z<sup>−'+N+'</sup>','1 − z<sup>−1</sup>')+'。','约去公共因子。z = 1 时原和为 '+N+'，该点不是极点。']
+ }else if(key==='ramp'){
+  x='nu[n]';m=model(parse('z/(z-1)^2'));i=1;
+  lines=['单位阶跃对应 U(z) = '+frac('z','z−1')+'，|z| > 1。','用 −z dU(z)/dz 得 '+frac('z','(z−1)²')+'，极点变为二重。']
+ }else if(['sin','cos','decay'].includes(key)){
+  if(!(w>0&&w<1))err('角频率 ω₀ / π 应介于 0 和 1 之间，不含端点。');
+  if(key!=='decay')a=1;
+  if(!(a>0&&a<1)&&key==='decay')err('衰减振荡要求 0 < a < 1。');
+  const t=w*Math.PI,sine=key==='sin',b=a*Math.cos(t);
+  x=(key==='decay'?F(a)+'<sup>n</sup>':'')+(sine?'sin':'cos')+'('+F(w)+'πn)u[n]';
+  m=model({n:sine?[0,a*Math.sin(t)]:[0,-b,1],d:[a*a,-2*b,1]});i=1;
+  lines=['令 p = '+F(a)+'e<sup>j'+F(w)+'π</sup>，利用欧拉公式将序列写成两个复指数的'+(sine?'差除以 2j。':'和除以 2。'),'分别对 pⁿu[n] 和 (p*)ⁿu[n] 求和，得到 z/(z−p) 与 z/(z−p*)。','通分合并，两个极点模长均为 '+F(a)+'，取外侧 ROC。']
+ }else{
+  if(key==='step')a=1;
+  if(!a||Math.abs(a)>10)err('底数应非零且绝对值不超过 10。');
+  const A='('+F(a)+')';
+  if(key==='both'){
+   if(Math.abs(a)>=1)err('双边指数要求 0 < |a| < 1，否则两侧没有公共收敛域。');
+   x=A+'<sup>|n|</sup>';m=model({n:[0,1-a*a],d:[-a,1+a*a,-a]});i=1;
+   lines=['拆成 n ≥ 0 和 n < 0 两段，原点仅计一次。',geom,'右段为 '+frac('1','1−az⁻¹')+'，左段为 '+frac('az','1−az')+'。相加并取交集 |a| < |z| < 1/|a|。']
+  }else{
+   const left=key==='left';
+   x=left?'−'+A+'<sup>n</sup>u[−n−1]':key==='step'?'u[n]':A+'<sup>n</sup>u[n]';
+   m=model({n:[0,1],d:[-a,1]});i=left?0:1;
+   lines=[left?'令 l = −n，得到 −∑<sub>l=1</sub><sup>∞</sup> (z/a)<sup>l</sup>。':'代入定义，得到 ∑<sub>n=0</sub><sup>∞</sup> ('+F(a)+'z⁻¹)<sup>n</sup>。',geom,left?'取 q = z/a，得 −q/(1−q)，故 |z| < |a|。':'取 q = '+F(a)+'z⁻¹，分子分母同乘 z，故 |z| > '+F(Math.abs(a))+'。']
+  }
+ }
+ return {m,i,x,lines}
+}
+let pairPreview;
+function updatePair(){
+ const key=$('pairChoice').value;
+ $('aLabel').hidden=!['right','left','both','decay'].includes(key);
+ $('wLabel').hidden=!['sin','cos','decay'].includes(key);
+ $('nLabel').hidden=key!=='rect';
+ $('pairErr').textContent='';pairPreview=null;
+ try{
+  const data=pairData(key,$('aLabel').hidden?1:num('pa'),$('wLabel').hidden?0:num('pw'),$('nLabel').hidden?1:num('pn'));
+  const {m,i,x,lines}=data;
+  $('pairEq').innerHTML='x[n] = '+x+'<br>'+formula(m);
+  $('pairRoc').textContent='ROC　'+roc(m,i)+'　·　'+list(m);
+  $('pairProof').innerHTML=lines.map(x=>'<li>'+x+'</li>').join('');
+  pairPreview={m,i}
+ }catch(e){$('pairErr').textContent=e.message}
+ $('pairWork').hidden=!pairPreview;$('loadPair').disabled=!pairPreview
+}
+for(const id of ['pa','pw','pn','pairChoice'])$(id).oninput=updatePair;
+$('loadPair').onclick=()=>{if(pairPreview){commit(pairPreview,'已载入典型变换对及其 ROC。');$('analysis').scrollIntoView()}};
+document.querySelectorAll('#side a').forEach(a=>a.onclick=()=>$('side').classList.remove('open'));
+
 function init(){
  const current=versions.at(-1);
  $('badge').textContent=' / V'+current;
@@ -546,11 +723,11 @@ function init(){
    $('versions').prepend(entry)
  });
  $('tip').textContent='实轴上横拖改变位置，离轴拖动沿等模圆旋转。复数点自动成对，重合的零极点会约分。';
- setup();refresh()
+ updatePair();clearHover();setup();refresh()
 }
 $('vers').onclick=()=>{$('side').classList.add('open');$('close').hidden=false};
 $('close').onclick=()=>$('side').classList.remove('open');
-$('jump').onclick=()=>{$('side').classList.remove('open');$('lab').scrollIntoView({behavior:'smooth'})};
+
 S={m:model(parse('z/((z-0.5)*(z-2))')),i:1};history.push(S);pos=0;showH();init()
 })();
 </script></body></html>
