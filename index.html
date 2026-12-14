@@ -405,7 +405,7 @@ function sliders(){
   const R=abs(p),limit=Math.max(3,Math.ceil(R+1)),angle=Math.atan2(p.im,p.re);
   if(!p.im)range('实轴位置',-limit,limit,.01,p.re,x=>c(x));
   {
-   if(t==='P'||p.im)range('半径',0,limit,.01,R,x=>c(x*Math.cos(angle),x*Math.sin(angle)));
+   if(p.im)range('半径',0,limit,.01,R,x=>c(x*Math.cos(angle),x*Math.sin(angle)));
    if(R)range('角度',0,180,1,angle*180/Math.PI,x=>c(R*Math.cos(x*Math.PI/180),R*Math.sin(x*Math.PI/180)),'°')
   }
  });
