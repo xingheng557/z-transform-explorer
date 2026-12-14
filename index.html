@@ -46,7 +46,7 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 #lab{border-top:3px solid var(--teal);margin-top:12px}.result{border-top:3px solid #e28332}
 #identity{font:18px Georgia,serif;color:#095f61;margin:10px 0;overflow-wrap:anywhere}
 #compare .formula{font-size:15px}.details{overflow-wrap:anywhere}.slider-row{grid-template-columns:90px 1fr 58px}
-#info{border-top:1px solid var(--line);margin-top:12px}summary{cursor:pointer;font-weight:600;margin:12px 0}
+#versions details{border-top:1px solid var(--line)}#versions details[open] summary{color:var(--teal)}aside{max-height:calc(100dvh - 28px);overflow:auto}summary{cursor:pointer;font-weight:600;margin:12px 0}
 #vers{display:none}#param{width:160px}h2 small{font-size:12px;color:var(--muted)}
 @media(max-width:1120px){main{grid-template-columns:minmax(0,1fr) 174px}.card{padding:14px}.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:740px){main{display:block;padding:0 10px;margin-top:10px}aside{position:fixed;top:0;right:0;width:248px;max-height:100dvh;overflow:auto;z-index:10;box-shadow:-10px 0 40px #10233833!important}aside:not(.open){display:none}#vers{display:block;float:right}h1{font-size:19px}header{padding:16px 10px}.slider-row{grid-template-columns:80px 1fr 50px}}
@@ -87,7 +87,7 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 <div id="identity"></div><p id="reason" class="details"></p>
 <div id="modes" class="buttonrow"></div><div id="compare"></div></section>
 <p class="foot">实系数有理式 · 共轭成对编辑 · 自动约分。极点圆不属于 ROC。超出阶数或数值校验失败时保留原信号。</p></div>
-<aside class="card" id="side"><h2>版本导航</h2><div id="versions"></div><div id="info"></div><button class="primary" id="jump">前往性质实验 ↓</button><button id="close" hidden>收起侧栏</button></aside>
+<aside class="card" id="side"><h2>更新记录</h2><div id="versions"></div><button class="primary" id="jump">前往性质实验 ↓</button><button id="close" hidden>收起侧栏</button></aside>
 </main><script>
 const EPS=1e-9, c=(re,im=0)=>({re,im}), abs=z=>Math.hypot(z.re,z.im);
 const ca=(a,b)=>c(a.re+b.re,a.im+b.im),cm=(a,b)=>c(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
@@ -259,7 +259,7 @@ const M={format,unitCircleInROC:unit,response};
 
 const versions=['3.0','3.1','4.0','4.1'],titles=['序列与重极点','零极点编辑','性质实验室','动态对比'];
 const notes=['加入有限长序列、原点极点、重极点和多项式部分的逆变换。试试切换重极点的内外 ROC。','新增零极点拖动、增删和重数编辑。用图下滑块改变半径、角度和实轴位置。','新增时移、反转、指数加权、乘以 n、线性和卷积。可将结果继续用于下一次变换。','新增分屏、叠加对比和参数播放。两图共用刻度，便于对照零极点、ROC 和时域样值。'];
-let v,sel='P0',start=-8,end=12,history=[],pos=-1,S,Y,H={m:model(parse('z/(z-0.5)')),i:1},timer,op='shift',mode=0,drag;
+let sel='P0',start=-8,end=12,history=[],pos=-1,S,Y,H={m:model(parse('z/(z-0.5)')),i:1},timer,op='shift',mode=0,drag;
 function msg(s='',bad=false){$('msg').textContent=s;$('msg').className=bad?'error':''}
 function attempt(f){try{f()}catch(e){msg(e.message,true)}}
 function btn(parent,name,action,on=false){
@@ -320,7 +320,7 @@ function plane(id,s,other=null,bound=null,orange=false){
    for(const sign of p.im?[1,-1]:[1]){
     const x=260+p.re*u,y=147-sign*p.im*u,key=t+k,col=id==='zplot'?(t==='P'?'#d95362':'#3468c9'):(j||orange?'#d97824':'#3468c9');
     const g=make('g',{},svg),r=j?9:6;
-    if(id==='zplot'&&(v||t==='P')){
+    if(id==='zplot'){
      g.style.cursor='grab';make('circle',{cx:x,cy:y,r:11,fill:'transparent'},g);
      g.onpointerdown=e=>{stop();sel=key;drag={u,B,p,key};svg.setPointerCapture(e.pointerId);e.preventDefault()}
     }
@@ -351,7 +351,7 @@ function paint(s,B){
  $('points').textContent=list(m);plane('zplot',s,null,B);stem('stem',[vals(s)]);drawFrequency(m,i);
  $('kind').textContent=roc(m,i)+'　·　'+(!m.r.length?'有限长':!i?'左边序列':i===m.r.length?'右边序列':'双边序列');
  $('explain').innerHTML='多项式项 zᵏ 对应 δ[n+k]。原点项 z⁻ᵏ 对应 δ[n−k]。C 表示组合数，u[0] = 1。<br>'+m.terms.filter(t=>abs(t.p)).map(({p,k,A})=>frac(C(A),'(z − ('+C(p)+'))<sup>'+k+'</sup>')+(p.im?' 及共轭项':'')+' → '+(abs(p)<interval(m,i)[1]-1e-8?'向右展开':'向左展开')).join('<br>');
- if(v>=2)lab(s)
+ lab(s)
 }
 
 function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
@@ -387,7 +387,7 @@ function fields(){
 }
 function sliders(){
  const {m}=S;$('sliders').replaceChildren();$('pick').replaceChildren();
- for(const t of v?['P','Z']:['P'])m[t].forEach((p,k)=>{
+ for(const t of ['P','Z'])m[t].forEach((p,k)=>{
   const key=t+k,name=t.toLowerCase()+(k+1);
   $('pick').add(new Option(name+'　'+point(p),key));
   function range(title,min,max,step,x,move,suffix=''){
@@ -404,7 +404,7 @@ function sliders(){
   }
   const R=abs(p),limit=Math.max(3,Math.ceil(R+1)),angle=Math.atan2(p.im,p.re);
   if(!p.im)range('实轴位置',-limit,limit,.01,p.re,x=>c(x));
-  if(v){
+  {
    range('半径',0,limit,.01,R,x=>c(x*Math.cos(angle),x*Math.sin(angle)));
    if(R)range('角度',0,180,1,angle*180/Math.PI,x=>c(R*Math.cos(x*Math.PI/180),R*Math.sin(x*Math.PI/180)),'°')
   }
@@ -468,8 +468,8 @@ function setup(){
  const [,name,min,max,step,value]=ops[op];$('pname').textContent=name;
  Object.assign($('param'),{min,max,step,value});$('par').hidden=!name;
  $('second').hidden=!['linear','conv'].includes(op);$('coef').hidden=op!=='linear';
- $('b').value=1;$('play').hidden=v!==3;$('reset').hidden=!name;
- $('modes').hidden=v!==3;$('modes').replaceChildren();
+ $('b').value=1;$('reset').hidden=!name;
+ $('modes').replaceChildren();
  ['分屏对比','叠加对比'].forEach((s,j)=>btn('modes',s,()=>{mode=j;lab(S);[...$('modes').children].forEach((b,k)=>b.classList.toggle('active',j===k))},j===mode));
  lab(S)
 }
@@ -489,9 +489,9 @@ function lab(s,original=false){
   if(!$('second').hidden&&loadedH!==$('h').value)err('请先载入修改后的 H(z)，再选择 ROC。');
   Y=original?s:transform(s.m,s.i,op,t,H.m,H.i,op==='linear'?num('b'):1);
   $('use').disabled=original;
-  const states=v===3?[s,Y]:[Y],B=extent(...states),rows=states.map(vals),lim=Math.max(.01,...rows.flat().map(Math.abs));
-  const overlay=v===3&&mode===1;
-  root.className=v===3?'grid':'';
+  const states=[s,Y],B=extent(...states),rows=states.map(vals),lim=Math.max(.01,...rows.flat().map(Math.abs));
+  const overlay=mode===1;
+  root.className='grid';
   states.forEach(({m,i},k)=>{
    const y=k===states.length-1,id='chart'+k;
    const box=document.createElement('div');box.className='card'+(y?' result':'');box.style.marginTop='12px';
@@ -525,22 +525,22 @@ $('play').onclick=()=>{
    if(step>= (has?42:8))stop()
  },has?320:1100)
 };
-function route(){
- stop();const idx=versions.indexOf(location.hash.slice(2));v=idx<0?3:idx;
- $('badge').textContent=' / V'+versions[v];document.title='Z-Transform Explorer · V'+versions[v];
- $('versions').replaceChildren();versions.forEach((a,k)=>{
-   const b=btn('versions','',()=>{$('side').classList.remove('open');location.hash='v'+a},k===v);
-   b.innerHTML='<strong>V'+a+'</strong>'+titles[k];if(k===v)b.setAttribute('aria-current','page')
+function init(){
+ const current=versions.at(-1);
+ $('badge').textContent=' / V'+current;
+ document.title='Z-Transform Explorer · V'+current;
+ versions.forEach((version,k)=>{
+   const entry=document.createElement('details');
+   entry.open=version===current;
+   entry.innerHTML='<summary>V'+version+' · '+titles[k]+'</summary><p>'+notes[k]+'</p>';
+   $('versions').prepend(entry)
  });
- $('info').innerHTML='<h3>V'+versions[v]+' 更新说明</h3><p>'+notes[v]+'</p><p class="hint">切换版本保留原信号与 ROC。新版包含此前功能。</p>';
- $('jump').hidden=$('lab').hidden=v<2;$('editor').hidden=!v;
- $('tip').textContent='实轴上横拖改变位置，离轴拖动沿等模圆旋转。'+(v?'复数点自动成对，重合的零极点会约分。':'');
- $('side').classList.remove('open');msg();setup();refresh()
+ $('tip').textContent='实轴上横拖改变位置，离轴拖动沿等模圆旋转。复数点自动成对，重合的零极点会约分。';
+ setup();refresh()
 }
 $('vers').onclick=()=>{$('side').classList.add('open');$('close').hidden=false};
 $('close').onclick=()=>$('side').classList.remove('open');
 $('jump').onclick=()=>{$('side').classList.remove('open');$('lab').scrollIntoView({behavior:'smooth'})};
-window.onhashchange=()=>{route();window.scrollTo(0,0)};
-S={m:model(parse('z/((z-0.5)*(z-2))')),i:1};history.push(S);pos=0;showH();route()
+S={m:model(parse('z/((z-0.5)*(z-2))')),i:1};history.push(S);pos=0;showH();init()
 })();
 </script></body></html>
