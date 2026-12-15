@@ -92,7 +92,7 @@ main{max-width:1570px;margin-top:16px;grid-template-columns:minmax(0,1fr) 184px}
 #analysis,#steps,#lab{scroll-margin-top:76px}
 #analysis{padding:0;overflow:hidden;border-top:1px solid var(--line)}
 .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
-.section-heading h2,.history{margin:0}
+.section-heading h2{margin:0}
 .analysis-layout{display:grid;grid-template-columns:minmax(265px,32%) minmax(0,1fr)}
 .source{padding:14px;background:#fcfaff;border-right:1px solid var(--line);min-width:0}
 .visualization{min-width:0;padding:14px 16px}
@@ -119,13 +119,13 @@ main{max-width:1570px;margin-top:16px;grid-template-columns:minmax(0,1fr) 184px}
 #sliders output,input[type=number],#val{font-variant-numeric:tabular-nums}
 button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #6540a4;outline-offset:2px}
 @media(max-width:1100px){main{display:block}#vers{display:block}#side{position:fixed;top:64px;right:0;width:245px;z-index:10;max-height:calc(100dvh - 70px);box-shadow:0 8px 30px #2922392b}#side:not(.open){display:none}}
-@media(max-width:720px){.analysis-layout{display:block}.source{border-right:0;border-bottom:1px solid var(--line)}.visualization{padding:12px}.tabs button{font-size:12px}.section-heading{padding:8px 12px}.history button{padding:5px 7px}main{padding:0 10px}}
+@media(max-width:720px){.analysis-layout{display:block}.source{border-right:0;border-bottom:1px solid var(--line)}.visualization{padding:12px}.tabs button{font-size:12px}.section-heading{padding:8px 12px}#resetSignal{padding:5px 7px}main{padding:0 10px}}
 </style></head><body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">Z</span><div><h1>Z 变换实验室</h1><p>信号与系统 · 双边 Z 变换</p></div></div><button id="vers">更新记录</button></header>
 <main><div class="workspace">
 <nav id="toc" aria-label="实验导航"><a href="#analysis">原信号分析</a><a href="#steps">逆变换推导</a><a href="#lab">性质实验室</a></nav>
 <section class="card" id="analysis" aria-labelledby="analysisTitle">
-<div class="section-heading"><h2 id="analysisTitle">原信号分析</h2><div class="buttonrow history"><button id="undo">撤销</button><button id="redo">重做</button></div></div>
+<div class="section-heading"><h2 id="analysisTitle">原信号分析</h2><button id="resetSignal" type="button" title="恢复默认原信号和观察范围">复位</button></div>
 <div class="analysis-layout">
 <div class="source">
 <h3>编辑原信号</h3>
@@ -358,7 +358,7 @@ const M={format,unitCircleInROC:unit,response};
 
 const versions=['3.0','3.1','4.0','4.1','5.0'],titles=['序列与重极点','零极点编辑','性质实验室','动态对比','收敛域与推导'];
 const notes=['加入有限长序列、原点极点、重极点和多项式部分的逆变换。试试切换重极点的内外 ROC。','新增零极点拖动、增删和重数编辑。用图下滑块改变半径、角度和实轴位置。','新增时移、反转、指数加权、乘以 n、线性和卷积。可将结果继续用于下一次变换。','新增分屏、叠加对比和参数播放。两图共用刻度，便于对照零极点、ROC 和时域样值。','点击 Z 平面切换收敛域。新增 10 组典型变换对和随信号更新的逆变换推导。实验区采用左侧输入与右侧图表切换，支持时域与频域点选读数。'];
-let sel='P0',start=-8,end=12,history=[],pos=-1,S,Y,H={m:model(parse('z/(z-0.5)')),i:1},timer,op='shift',mode=0,drag;
+let sel='P0',start=-8,end=12,S,Y,H={m:model(parse('z/(z-0.5)')),i:1},timer,op='shift',mode=0,drag;
 function msg(s='',bad=false){$('msg').textContent=s;$('msg').className=bad?'error':''}
 function attempt(f){try{f()}catch(e){msg(e.message,true)}}
 function btn(parent,name,action,on=false){
@@ -467,7 +467,7 @@ function paint(s,B){
 
 function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
 function commit(s,notice=''){
- stop();S=s;history.splice(++pos);history.push(s);refresh();msg(notice)
+ stop();S=s;refresh();msg(notice)
 }
 function propose(m){
  if(!m.r.length)return commit({m,i:0});
@@ -536,7 +536,6 @@ function refresh(){
  }
  $('expression').value=input(m);$('rocs').replaceChildren();
  for(let j=0;j<=m.r.length;j++)btn('rocs',roc(m,j),()=>commit({m,i:j}),i===j);
- $('undo').disabled=pos<=0;$('redo').disabled=pos>=history.length-1;
  $('basic').innerHTML='<div class="controls"><label>增益 K<input id="K" type="number" value="'+F(m.K)+'"></label><button id="gain">应用增益</button></div>';
  exactNumber('K',m.K);
  $('gain').onclick=()=>attempt(()=>{const K=num('K');if(!K||!m.K)err('请选择非零信号与非零增益。');commit({m:model(times(m,K/m.K)),i})});
@@ -565,7 +564,6 @@ $('restore').onclick=()=>{refresh();msg()};
 $('expression').onkeydown=e=>{if(e.key==='Enter')$('apply').click()};
 $('exp').onclick=()=>attempt(()=>{const m=model({n:[0,num('amp')],d:[-num('base'),1]});commit({m,i:m.r.length})});
 $('fir').onclick=()=>attempt(()=>commit({m:finite(($('xs').value===$('xs').dataset.shown?$('xs').dataset.exact:$('xs').value).trim().split(/[,，\s]+/).map(x=>x===''?NaN:Number(x)),num('start')),i:0}));
-for(const [id,step] of [['undo',-1],['redo',1]])$(id).onclick=()=>{stop();S=history[pos+=step];refresh();msg()};
 for(const [id,n] of [['short',1],['long',2]])$(id).onclick=()=>{start=-8*n;end=12*n;paint(S)};
 
 const ops={
@@ -622,7 +620,7 @@ function lab(s,original=false){
   })
  }catch(e){root.textContent=e.message;root.className='status error';Y=null;$('use').disabled=true}
 }
-$('use').onclick=()=>{if(Y)commit(Y,'已采用变换结果，可撤销。')};
+$('use').onclick=()=>{if(Y)commit(Y,'已采用变换结果。')};
 $('param').oninput=$('b').oninput=()=>{stop();lab(S)};
 $('reset').onclick=setup;
 $('play').onclick=()=>{
@@ -862,7 +860,20 @@ function init(){
 $('vers').onclick=()=>{$('side').classList.add('open');$('close').hidden=false};
 $('close').onclick=()=>$('side').classList.remove('open');
 
-S={m:model(parse('z/((z-0.5)*(z-2))')),i:1};history.push(S);pos=0;showH();init()
+const defaultSignal={m:model(parse('z/((z-0.5)*(z-2))')),i:1};
+$('resetSignal').onclick=()=>{
+ start=-8;end=12;sel='P0';drag=null;
+ for(const id of ['amp','base','start','xs','pa','pw','pn']){
+  const field=$(id);
+  field.value=field.defaultValue;
+  delete field.dataset.shown;
+  delete field.dataset.exact
+ }
+ $('sampleIndex').value=0;$('freqIndex').value=0;
+ $('pairChoice').value='';$('pairSettings').open=false;updatePair();
+ commit(defaultSignal,'已恢复默认原信号与观察范围。')
+};
+S=defaultSignal;showH();init()
 })();
 
 </script></body></html>
