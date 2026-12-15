@@ -75,38 +75,84 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 #proof .fraction{margin:5px}
 #pairErr{color:#ac3939}
 @media(max-width:760px){#pairWork{display:block}#toc a{padding:6px 8px}}
+/* Editor and chart workspace */
+:root{--navy:#17253c;--ink:#17253c;--muted:#56677f;--line:#dbe3ef;--bg:#f3f6fb;--teal:#285fc3;--teal-light:#e6efff}
+body{font-size:14px;line-height:1.6}
+header{position:sticky;top:0;z-index:8;display:flex;align-items:center;justify-content:space-between;padding:10px max(16px,calc((100vw - 1540px)/2));background:#fffffff2;border-bottom:1px solid var(--line);color:var(--ink)}
+.brand{display:flex;align-items:center;gap:10px}.brand-icon{display:grid;place-items:center;width:37px;height:37px;background:#285fc3;color:#fff;border-radius:9px;font:600 21px Georgia,serif}
+header h1{margin:0;font-size:17px}header p{font-size:12px;color:var(--muted)}
+main{max-width:1570px;margin-top:16px;grid-template-columns:minmax(0,1fr) 184px}
+.workspace{min-width:0}aside{top:77px;max-height:calc(100dvh - 92px)}aside #badge{font-size:11px;color:#285fc3}
+#toc{margin:0 0 12px}#toc a,aside a{background:#eaf0fc;color:#244e9a}#toc a:hover,aside a:hover{background:#d9e6fb}
+#analysis,#steps,#pairs,#lab{scroll-margin-top:76px}
+#analysis{padding:0;overflow:hidden;border-top:1px solid var(--line)}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.section-heading h2,.history{margin:0}
+.analysis-layout{display:grid;grid-template-columns:minmax(265px,32%) minmax(0,1fr)}
+.source{padding:14px;background:#f8fafd;border-right:1px solid var(--line);min-width:0}
+.visualization{min-width:0;padding:14px 16px}
+.source>h3,.source-group h3{margin:0 0 8px}
+.source-group{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.tabs{display:flex;gap:4px;padding:4px;max-width:100%;margin-bottom:10px;background:#edf1f7;border-radius:9px}
+.tabs button{flex:1;min-width:0;border:1px solid transparent;background:transparent;color:#455775;padding:6px 3px}
+.tabs button[aria-selected=true]{background:white;border-color:var(--line);color:#204f9e;box-shadow:0 1px 2px #20304815}
+.input-box{display:flex;align-items:center;gap:8px;padding-left:9px;background:white;border:1px solid var(--line);border-radius:8px}
+.input-box label{white-space:nowrap;font-family:Cambria,Georgia,serif;font-style:italic}.input-box input{border:0;background:none}
+.input-box:focus-within{outline:2px solid #96b9f6;outline-offset:1px}
+.formula{font-family:Cambria,Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+.eq-row{background:white;margin:6px 0;font-size:16px}
+.panel-head{font-size:13px;color:var(--muted)}
+.plot-tools,.readbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.window-buttons{display:flex;gap:5px}.window-buttons button{padding:4px 8px}
+.readbar{background:#edf3fc;border:1px solid #dbe6f6;border-radius:8px;padding:7px 10px;color:#234b83}
+.readbar output{font:600 13px ui-monospace,Consolas,monospace}
+.readbar input{width:min(150px,100%);accent-color:var(--teal)}
+#stem,#freq{cursor:crosshair;touch-action:auto;background:#fcfdff;border:1px solid var(--line);border-radius:10px}
+#freqDetail{margin:0 0 8px}#zplot{border:1px solid var(--line)}
+#rootEditor{border-top:1px solid var(--line);margin-top:12px}
+#msg{position:static;overflow-wrap:anywhere}
+#sliders output,input[type=number],#val{font-variant-numeric:tabular-nums}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #285fc3;outline-offset:2px}
+@media(max-width:1100px){main{display:block}#vers{display:block}#side{position:fixed;top:64px;right:0;width:245px;z-index:10;max-height:calc(100dvh - 70px);box-shadow:0 8px 30px #17253c2b}#side:not(.open){display:none}}
+@media(max-width:720px){.analysis-layout{display:block}.source{border-right:0;border-bottom:1px solid var(--line)}.visualization{padding:12px}.tabs button{font-size:12px}.section-heading{padding:8px 12px}.history button{padding:5px 7px}main{padding:0 10px}}
 </style></head><body>
-<header><button id="vers">版本 ☰</button><h1>Z-Transform Explorer <span id="badge" style="font-size:15px;color:#8bdfcf"></span></h1><p>信号与系统　/　第十章　·　双边 Z 变换</p></header>
-<main><div style="min-width:0">
+<header><div class="brand"><span class="brand-icon" aria-hidden="true">Z</span><div><h1>Z 变换实验室</h1><p>信号与系统 · 双边 Z 变换</p></div></div><button id="vers">更新记录</button></header>
+<main><div class="workspace">
 <nav id="toc" aria-label="实验导航"><a href="#analysis">原信号分析</a><a href="#steps">逆变换推导</a><a href="#pairs">典型变换对</a><a href="#lab">性质实验室</a></nav>
-<div class="intro"><div class="buttonrow" id="presets"></div><div><button id="undo">撤销</button> <button id="redo">重做</button></div></div>
-<div id="msg" role="status"></div>
-<section class="card" id="analysis" aria-labelledby="analysisTitle"><h2 id="analysisTitle">原信号分析</h2>
-<div class="grid">
-<div class="view"><h3>Z 域表达式</h3><div class="formula" id="formula"></div>
-<h3>输入 X(z)</h3><input id="expression" class="wide" aria-label="输入 X(z)">
+<section class="card" id="analysis" aria-labelledby="analysisTitle">
+<div class="section-heading"><h2 id="analysisTitle">原信号分析</h2><div class="buttonrow history"><button id="undo">撤销</button><button id="redo">重做</button></div></div>
+<div class="analysis-layout">
+<div class="source">
+<h3>编辑原信号</h3>
+<div class="tabs" id="inputTabs" role="tablist" aria-label="输入方式"><button type="button" id="exprTab" role="tab" aria-controls="exprPanel">按 X(z) 输入</button><button type="button" id="timeInputTab" role="tab" aria-controls="timeInputPanel">按 x[n] 输入</button></div>
+<div id="exprPanel" role="tabpanel" aria-labelledby="exprTab"><div class="input-box"><label for="expression">X(z) =</label><input id="expression" class="wide" aria-label="输入 X(z)" autocomplete="off" spellcheck="false"></div>
 <div class="buttonrow"><button id="apply" class="primary">应用表达式</button><button id="restore">恢复当前式</button></div>
-<p class="hint">乘法写 *，幂写 ^。分子、分母各至 12 阶。显示最多两位小数，计算保留原精度。</p>
-<h3>收敛域 ROC</h3><div id="rocs" class="buttonrow"></div><p class="details" id="kind"></p>
-<div id="basic"></div>
-<h3>从时域输入</h3>
-<div class="controls"><label>幅度 A<input id="amp" type="number" value="1"></label><label>底数 a<input id="base" type="number" value="0.80"></label><button id="exp">应用 Aaⁿu[n]</button></div>
+<p class="hint">回车应用。乘法写 *，幂写 ^。分子、分母各至 12 阶。</p></div>
+<div id="timeInputPanel" role="tabpanel" aria-labelledby="timeInputTab"><div class="controls"><label>幅度 A<input id="amp" type="number" value="1" step="any"></label><label>底数 a<input id="base" type="number" value="0.8" step="any"></label><button id="exp">应用 Aaⁿu[n]</button></div>
 <div class="buttonrow"><label>起点 n₀<input type="number" id="start" value="0"></label><button id="fir">应用有限序列</button></div>
-<input class="wide" id="xs" aria-label="有限序列样值" value="1, 2, 3, 2, 1"><p class="hint">按 n 递增输入，逗号或空格分隔。最多 13 项，索引 −12 到 12。</p></div>
-<div class="view"><h3>Z 平面</h3><svg class="plot" id="zplot" viewBox="0 0 520 295" aria-label="原信号零极点图"></svg>
+<input class="wide" id="xs" aria-label="有限序列样值" value="1, 2, 3, 2, 1"><p class="hint">按 n 递增输入，可用逗号或空格分隔。最多 13 项，索引 −12 到 12。</p></div>
+<div id="msg" role="status"></div>
+<div class="source-group"><h3>典型示例</h3><div class="buttonrow" id="presets"></div></div>
+<div class="source-group"><h3>收敛域 ROC</h3><div id="rocs" class="buttonrow"></div><p class="details" id="kind"></p><div id="basic"></div></div>
+<div class="source-group"><h3>当前变换对</h3><div class="formula eq-row" id="sequence"></div><div class="formula eq-row" id="formula"></div>
+<p class="hint">公式和读数最多显示两位小数。编辑 X(z) 时显示原始系数。</p></div>
+</div>
+<div class="visualization">
+<div class="tabs" id="plotTabs" role="tablist" aria-label="分析图表"><button type="button" id="timePlotTab" role="tab" aria-controls="timePlotPanel">时域序列</button><button type="button" id="zPlotTab" role="tab" aria-controls="zPlotPanel">Z 平面</button><button type="button" id="freqPlotTab" role="tab" aria-controls="freqPlotPanel">频率响应</button></div>
+<div id="timePlotPanel" role="tabpanel" aria-labelledby="timePlotTab"><div class="plot-tools"><label>观察范围</label><div class="window-buttons"><button id="short">−8 至 12</button><button id="long">−16 至 24</button></div></div>
+<svg class="plot" id="stem" viewBox="0 0 520 295" aria-label="原信号时域序列图"></svg>
+<div class="readbar"><label for="sampleIndex">样点 n</label><input type="range" id="sampleIndex" step="1"><output id="samples" for="sampleIndex"></output></div>
+<p class="hint">点击图中任意位置或使用滑块查看最近的样点。</p></div>
+<div id="zPlotPanel" role="tabpanel" aria-labelledby="zPlotTab"><svg class="plot" id="zplot" viewBox="0 0 520 295" aria-label="原信号零极点图"></svg>
 <div id="sliders" class="real-pole-sliders"></div>
 <div id="rocHover" class="hint"></div><p class="details" id="points"></p><div class="legend"><span class="red">× 极点</span><span class="blue">○ 零点</span>绿色为 ROC，虚线为单位圆</div>
-<div id="editor"><div class="buttonrow"><select id="pick" aria-label="选择零极点"></select><button id="remove">删除所选</button></div>
+<details id="rootEditor"><summary>编辑零极点</summary><div id="editor"><div class="buttonrow"><select id="pick" aria-label="选择零极点"></select><button id="remove">删除所选</button></div>
 <div class="controls"><label>实部<input id="re" type="number" step="any"></label><label>虚部<input id="im" type="number" step="any"></label><label>重数<input id="count" type="number" min="1" value="1"></label></div>
 <div class="buttonrow"><button id="edit">更新所选</button><button id="addP">＋ 极点</button><button id="addZ">＋ 零点</button></div></div>
-<p class="hint" id="tip"></p></div>
-<div class="view"><h3>时域序列</h3><div class="formula" id="sequence"></div>
-<div class="buttonrow"><button id="short">−8 至 12</button><button id="long">−16 至 24</button></div>
-<svg class="plot" id="stem" viewBox="0 0 520 295"></svg><div id="samples"></div></div>
-<div class="view"><h3>单位圆与频率响应</h3><p id="freqDetail" class="details"></p><svg class="plot" id="freq" viewBox="0 0 520 295"></svg>
-<details open><summary>逆变换说明</summary><div id="explain" class="details"></div></details></div>
-</div>
-</section>
+<p class="hint" id="tip"></p></details></div>
+<div id="freqPlotPanel" role="tabpanel" aria-labelledby="freqPlotTab"><p id="freqDetail" class="details"></p><svg class="plot" id="freq" viewBox="0 0 520 295"></svg>
+<div class="readbar" id="frequencyReader"><label for="freqIndex">频率 ω/π</label><input type="range" id="freqIndex" min="-120" max="120" step="1" value="0"><output id="frequencyReadout" for="freqIndex"></output></div><p class="hint">点击曲线或使用滑块读取幅值和相位。</p></div>
+</div></div></section>
 <section id="steps" class="card"><h2>原信号的逆 Z 变换推导</h2><ol id="proof"></ol>
 <p class="hint">C(m, r) 表示组合数。u[0] = 1。系数按两位小数显示，计算使用原精度。</p></section>
 <section id="pairs" class="card"><h2>典型变换对</h2>
@@ -125,7 +171,7 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 <div id="identity"></div><p id="reason" class="details"></p>
 <div id="modes" class="buttonrow"></div><div id="compare"></div></section>
 <p class="foot">实系数有理式 · 共轭成对编辑 · 自动约分。极点圆不属于 ROC。超出阶数或数值校验失败时保留原信号。</p></div>
-<aside class="card" id="side"><nav><a href="#analysis">原信号分析</a><a href="#steps">逆变换推导</a><a href="#pairs">典型变换对</a><a href="#lab">性质实验室</a></nav><h2>更新记录</h2><div id="versions"></div><button id="close" hidden>收起侧栏</button></aside>
+<aside class="card" id="side"><nav><a href="#analysis">原信号分析</a><a href="#steps">逆变换推导</a><a href="#pairs">典型变换对</a><a href="#lab">性质实验室</a></nav><h2>更新记录 <span id="badge"></span></h2><div id="versions"></div><button id="close" hidden>收起侧栏</button></aside>
 </main><script>
 const EPS=1e-9, c=(re,im=0)=>({re,im}), abs=z=>Math.hypot(z.re,z.im);
 const ca=(a,b)=>c(a.re+b.re,a.im+b.im),cm=(a,b)=>c(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
@@ -137,8 +183,8 @@ const zero=a=>a.every(x=>Math.abs(x)<EPS);
 function divmod(a,b){a=trim(a);b=trim(b);if(zero(b))throw Error('分母不能为零。');let q=Array(Math.max(1,a.length-b.length+1)).fill(0),r=a.slice();while(!zero(r)&&r.length>=b.length){const k=r.length-b.length,v=r.at(-1)/b.at(-1);q[k]+=v;r=add(r,Array(k).fill(0).concat(b.map(x=>-x*v)));if(r.length===b.length+k){r.pop();r=trim(r.length?r:[0])}}return [trim(q),trim(r)]}
 function reduce(n,d){n=trim(n);d=trim(d);if(zero(d))throw Error('分母不能为零。');if(zero(n))return {n:[0],d:[1]};let a=n,b=d;for(let i=0;i<40&&!zero(b);i++)[a,b]=[b,divmod(a,b)[1]];if(!zero(b))throw Error('表达式次数过高。');if(a.length===1)a=[1];const nn=divmod(n,a),dd=divmod(d,a),scale=dd[0].at(-1);if(!zero(nn[1])||!zero(dd[1]))throw Error("约分误差过大");return {n:trim(nn[0].map(x=>x/scale)),d:trim(dd[0].map(x=>x/scale))}}
 function operate(x,y,op){let n,d;if(op==='+')[n,d]=[add(mul(x.n,y.d),mul(y.n,x.d)),mul(x.d,y.d)];if(op==='-')[n,d]=[add(mul(x.n,y.d),mul(y.n,x.d).map(v=>-v)),mul(x.d,y.d)];if(op==='*')[n,d]=[mul(x.n,y.n),mul(x.d,y.d)];if(op==='/')[n,d]=[mul(x.n,y.d),mul(x.d,y.n)];if(n.length>25||d.length>25)throw Error('表达式次数过高。');return reduce(n,d)}
-function parse(input){const s=input.replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/\s+/g,'');if(!s||s.length>220)throw Error('请输入不超过 220 字符的表达式。');const tokens=s.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[zZ()+*\/^\-]/g)||[];if(tokens.join('')!==s)throw Error('只支持数字、z、括号及 + - * / ^；乘法请写 *。');let i=0;const take=t=>tokens[i]===t?(i++,true):false;function primary(){if(take('(')){const a=expr();if(!take(')'))throw Error('缺少右括号。');return a}const t=tokens[i++];if(t==='z'||t==='Z')return {n:[0,1],d:[1]};if(t!==undefined&&/^(?:\d|\.)/.test(t)){const v=Number(t);if(!Number.isFinite(v)||Math.abs(v)>1e6||(v!==0&&Math.abs(v)<1e-7))throw Error('数字超出范围。');return {n:[v],d:[1]}}throw Error('表达式缺少数字或 z。')}function power(){let a=primary();if(take('^')){const sign=take('-')?-1:(take('+'),1),t=tokens[i++];if(!/^\d+$/.test(t||'')||Number(t)>12)throw Error('幂次只支持 -12 到 12 的整数。');const e=sign*Number(t),old=a;a={n:[1],d:[1]};for(let k=0;k<Math.abs(e);k++)a=operate(a,old,e<0?'/':'*')}return a}function unary(){if(take('+'))return unary();if(take('-')){const x=unary();return {n:x.n.map(v=>-v),d:x.d}}return power()}function product(){let a=unary();while(tokens[i]==='*'||tokens[i]==='/'){const op=tokens[i++];a=operate(a,unary(),op)}return a}function expr(){let a=product();while(tokens[i]==='+'||tokens[i]==='-'){const op=tokens[i++];a=operate(a,product(),op)}return a}const out=expr();if(i!==tokens.length)throw Error('表达式末尾有多余内容。');return reduce(out.n,out.d)}
-function format(v){if(!Number.isFinite(v))return '∞';if(Math.abs(v)<5e-9)return '0';if(Math.abs(v-Math.round(v))<1e-9)return String(Math.round(v));if(Math.abs(v)<.005)return v.toExponential(2);return v.toFixed(2)}
+function parse(input){const s=input.replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/\s+/g,'');if(!s||s.length>900)throw Error('请输入不超过 900 字符的表达式。');const tokens=s.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[zZ()+*\/^\-]/g)||[];if(tokens.join('')!==s)throw Error('只支持数字、z、括号及 + - * / ^；乘法请写 *。');let i=0;const take=t=>tokens[i]===t?(i++,true):false;function primary(){if(take('(')){const a=expr();if(!take(')'))throw Error('缺少右括号。');return a}const t=tokens[i++];if(t==='z'||t==='Z')return {n:[0,1],d:[1]};if(t!==undefined&&/^(?:\d|\.)/.test(t)){const v=Number(t);if(!Number.isFinite(v)||Math.abs(v)>1e6||(v!==0&&Math.abs(v)<1e-7))throw Error('数字超出范围。');return {n:[v],d:[1]}}throw Error('表达式缺少数字或 z。')}function power(){let a=primary();if(take('^')){const sign=take('-')?-1:(take('+'),1),t=tokens[i++];if(!/^\d+$/.test(t||'')||Number(t)>12)throw Error('幂次只支持 -12 到 12 的整数。');const e=sign*Number(t),old=a;a={n:[1],d:[1]};for(let k=0;k<Math.abs(e);k++)a=operate(a,old,e<0?'/':'*')}return a}function unary(){if(take('+'))return unary();if(take('-')){const x=unary();return {n:x.n.map(v=>-v),d:x.d}}return power()}function product(){let a=unary();while(tokens[i]==='*'||tokens[i]==='/'){const op=tokens[i++];a=operate(a,unary(),op)}return a}function expr(){let a=product();while(tokens[i]==='+'||tokens[i]==='-'){const op=tokens[i++];a=operate(a,product(),op)}return a}const out=expr();if(i!==tokens.length)throw Error('表达式末尾有多余内容。');return reduce(out.n,out.d)}
+function format(v){if(!Number.isFinite(v))return '∞';if(Math.abs(v)<5e-9)return '0';if(Math.abs(v-Math.round(v))<1e-9)return String(Math.round(v));if(Math.abs(v)<.005)return v.toExponential(2);return String(Number(v.toFixed(2)))}
 const formatComplex=z=>format(z.re)+(z.im?(z.im>0?' + ':' - ')+format(Math.abs(z.im))+'j':'');
 function polynomial(a){let out='';trim(a).forEach((v,i)=>{if(Math.abs(v)<EPS)return;const piece=i===0?format(Math.abs(v)):(Math.abs(Math.abs(v)-1)<EPS?'':format(Math.abs(v)))+'z'+(i>1?'^'+i:'');out+=(out?(v<0?' - ':' + '):(v<0?'-':''))+piece});return out||'0'}
 function response(m,w){const z=c(Math.cos(w),Math.sin(w)),v=cd(evalPoly(m.n,z),evalPoly(m.d,z));return {mag:abs(v),phase:Math.atan2(v.im,v.re)}}
@@ -264,6 +310,7 @@ function transform(m,i,op,t,h,j,b=1){
 }
 globalThis.Lab={model,parse,finite,transform,roc,sample,unit,groups};
 
+
 </script><script>
 (()=>{
 'use strict';
@@ -281,6 +328,8 @@ const M={format,unitCircleInROC:unit,response};
     const svg=$('freq');svg.replaceChildren();
     make('rect',{x:0,y:0,width:520,height:295,fill:'#fff'},svg);
     const okay=M.unitCircleInROC(m,roc);
+    $('frequencyReader').hidden=!okay;
+    svg.onclick=null;
     $('freqDetail').textContent=okay?'单位圆严格位于 ROC 内，X(eʲω) 即序列的 DTFT。':'单位圆不在 ROC 内：此处不把有理式代入单位圆解释为该序列的 DTFT。';
     if(!okay){text(svg,260,140,'当前 ROC 不包含单位圆',{'text-anchor':'middle','font-size':16});return}
     const vals=Array.from({length:241},(_,i)=>M.response(m,(i/120-1)*Math.PI));
@@ -293,17 +342,26 @@ const M={format,unitCircleInROC:unit,response};
     path(v=>ym(v.mag),'#087e75');path(v=>yp(v.phase),'#3468c9');
     text(svg,49,24,'|X|（峰值 '+M.format(max)+'）',{fill:'#087e75'});
     text(svg,49,184,'相位（−π 至 π）',{fill:'#3468c9'});
+    bindReadout(svg,'freqIndex',px=>Math.round((px-40)*240/450)-120,index=>{
+     const v=vals[index+120];
+     cursor(svg,x(index+120),24,262);
+     $('frequencyReadout').textContent='ω/π = '+F(index/120)+'　幅值 '+F(v.mag)+'　相位 '+(v.mag<1e-10?'无定义':F(v.phase*180/Math.PI)+'°')
+    });
   }
 
 const versions=['3.0','3.1','4.0','4.1','5.0'],titles=['序列与重极点','零极点编辑','性质实验室','动态对比','收敛域与推导'];
-const notes=['加入有限长序列、原点极点、重极点和多项式部分的逆变换。试试切换重极点的内外 ROC。','新增零极点拖动、增删和重数编辑。用图下滑块改变半径、角度和实轴位置。','新增时移、反转、指数加权、乘以 n、线性和卷积。可将结果继续用于下一次变换。','新增分屏、叠加对比和参数播放。两图共用刻度，便于对照零极点、ROC 和时域样值。','点击 Z 平面切换收敛域。新增 10 组典型变换对和随信号更新的逆变换推导。'];
+const notes=['加入有限长序列、原点极点、重极点和多项式部分的逆变换。试试切换重极点的内外 ROC。','新增零极点拖动、增删和重数编辑。用图下滑块改变半径、角度和实轴位置。','新增时移、反转、指数加权、乘以 n、线性和卷积。可将结果继续用于下一次变换。','新增分屏、叠加对比和参数播放。两图共用刻度，便于对照零极点、ROC 和时域样值。','点击 Z 平面切换收敛域。新增 10 组典型变换对和随信号更新的逆变换推导。实验区采用左侧输入与右侧图表切换，支持时域与频域点选读数。'];
 let sel='P0',start=-8,end=12,history=[],pos=-1,S,Y,H={m:model(parse('z/(z-0.5)')),i:1},timer,op='shift',mode=0,drag;
 function msg(s='',bad=false){$('msg').textContent=s;$('msg').className=bad?'error':''}
 function attempt(f){try{f()}catch(e){msg(e.message,true)}}
 function btn(parent,name,action,on=false){
  const b=document.createElement('button');b.textContent=name;b.classList.toggle('active',on);b.onclick=()=>attempt(action);$(parent).append(b);return b
 }
-function num(id){let x=$(id).value;if(!x.trim()||!isFinite(+x))err('请填写有效数值。');return +x}
+function num(id){
+ const field=$(id),x=field.value;
+ if(!x.trim()||!Number.isFinite(+x))err('请填写有效数值。');
+ return x===field.dataset.shown?Number(field.dataset.exact):Number(x)
+}
 const input=m=>[m.n,m.d].map(a=>'('+polynomial(a).replace(/(\d)z/g,'$1*z')+')').join('/');
 const pretty=a=>polynomial(a).replace(/\^(\d+)/g,'<sup>$1</sup>');
 const frac=(a,b)=>'<span class="fraction"><span class="numerator">'+a+'</span><span class="denominator">'+b+'</span></span>';
@@ -382,13 +440,21 @@ function stem(id,rows,lim=null,orange=false){
   line(svg,xx,143,xx,y,color,1.7);
   make('title',{},make('circle',{cx:xx,cy:y,r:3,fill:color},svg),'n = '+(start+k)+'，'+F(a))
  }))
+ if(id==='stem'){
+  const slider=$('sampleIndex');slider.min=start;slider.max=end;
+  bindReadout(svg,'sampleIndex',px=>Math.round(start+(px-44)*(end-start)/450),n=>{
+   cursor(svg,x(n),24,262);
+   $('samples').textContent='n = '+n+'　x['+n+'] = '+F(rows[0][n-start])
+  })
+ }
 }
 function paint(s,B){
  const {m,i}=s;
+ $('short').setAttribute('aria-pressed',String(start===-8));$('long').setAttribute('aria-pressed',String(start===-16));
  $('formula').innerHTML=formula(m);$('sequence').innerHTML=seq(s);
  $('points').textContent=list(m);plane('zplot',s,null,B);stem('stem',[vals(s)]);drawFrequency(m,i);
  $('kind').textContent=roc(m,i)+'　·　'+support(m,i);
- $('explain').innerHTML='多项式项 zᵏ 对应 δ[n+k]。原点项 z⁻ᵏ 对应 δ[n−k]。C 表示组合数，u[0] = 1。<br>'+m.terms.filter(t=>abs(t.p)).map(({p,k,A})=>frac(C(A),'(z − ('+C(p)+'))<sup>'+k+'</sup>')+(p.im?' 及共轭项':'')+' → '+(abs(p)<interval(m,i)[1]-1e-8?'向右展开':'向左展开')).join('<br>');
+
  lab(s);derive(s)
 }
 
@@ -421,7 +487,7 @@ function preview(s,B){
 function fields(){
  const p=S.m[sel[0]][+sel.slice(1)];
  $('edit').disabled=$('remove').disabled=!p;
- $('re').value=F(p?.re||0);$('im').value=F(p?.im||0);$('count').value=p?.count||1;
+ exactNumber('re',p?.re||0);exactNumber('im',p?.im||0);$('count').value=p?.count||1;
 }
 function sliders(){
  const {m}=S;$('sliders').replaceChildren();$('pick').replaceChildren();
@@ -454,14 +520,18 @@ function refresh(){
  const {m,i}=S;
  if(!m.r.length){
   const lo=1-m.q.length,hi=m.d.length-1;
-  if(hi-lo<=12){$('start').value=lo;$('xs').value=Array.from({length:hi-lo+1},(_,k)=>F(sample(m,i,lo+k))).join(', ')}
+  if(hi-lo<=12){$('start').value=lo;
+   const samples=Array.from({length:hi-lo+1},(_,k)=>sample(m,i,lo+k));
+   const field=$('xs');field.value=samples.map(F).join(', ');
+   field.dataset.shown=field.value;field.dataset.exact=samples.join(',')}
  }else if(i===1&&m.d.length===2&&m.n.length===2&&!m.n[0]){
-  $('amp').value=F(m.K);$('base').value=F(-m.d[0])
+  exactNumber('amp',m.K);exactNumber('base',-m.d[0])
  }
  $('expression').value=input(m);$('rocs').replaceChildren();
  for(let j=0;j<=m.r.length;j++)btn('rocs',roc(m,j),()=>commit({m,i:j}),i===j);
  $('undo').disabled=pos<=0;$('redo').disabled=pos>=history.length-1;
  $('basic').innerHTML='<div class="controls"><label>增益 K<input id="K" type="number" value="'+F(m.K)+'"></label><button id="gain">应用增益</button></div>';
+ exactNumber('K',m.K);
  $('gain').onclick=()=>attempt(()=>{const K=num('K');if(!K||!m.K)err('请选择非零信号与非零增益。');commit({m:model(times(m,K/m.K)),i})});
  sliders();paint(S);
 }
@@ -483,11 +553,11 @@ $('zplot').onpointermove=e=>{
 };
 $('zplot').onpointerup=()=>{const next=drag?.next;drag=null;if(next)finish(next);else refresh()};
 $('zplot').onpointercancel=()=>{drag=null;refresh()};
-$('apply').onclick=()=>attempt(()=>{if($('expression').value===input(S.m))return msg('表达式未变更。');propose(model(parse($('expression').value)))});
+$('apply').onclick=()=>attempt(()=>{if([input(S.m),exactExpression(S.m)].includes($('expression').value))return msg('表达式未变更。');propose(model(parse($('expression').value)))});
 $('restore').onclick=()=>{refresh();msg()};
 $('expression').onkeydown=e=>{if(e.key==='Enter')$('apply').click()};
 $('exp').onclick=()=>attempt(()=>{const m=model({n:[0,num('amp')],d:[-num('base'),1]});commit({m,i:m.r.length})});
-$('fir').onclick=()=>attempt(()=>commit({m:finite($('xs').value.trim().split(/[,，\s]+/).map(x=>x===''?NaN:Number(x)),num('start')),i:0}));
+$('fir').onclick=()=>attempt(()=>commit({m:finite(($('xs').value===$('xs').dataset.shown?$('xs').dataset.exact:$('xs').value).trim().split(/[,，\s]+/).map(x=>x===''?NaN:Number(x)),num('start')),i:0}));
 for(const [name,expr,i] of [['右边指数','z/(z-0.8)',1],['二阶双边','z/((z-0.5)*(z-2))',1],['重极点','z/(z-0.5)^2',1],['有限序列','1+2*z^-1+z^-2',0],['共轭振荡','z/(z^2-z+0.64)',1]])btn('presets',name,()=>commit({m:model(parse(expr)),i}));
 for(const [id,step] of [['undo',-1],['redo',1]])$(id).onclick=()=>{stop();S=history[pos+=step];refresh();msg()};
 for(const [id,n] of [['short',1],['long',2]])$(id).onclick=()=>{start=-8*n;end=12*n;paint(S)};
@@ -680,9 +750,65 @@ for(const id of ['pa','pw','pn','pairChoice'])$(id).oninput=updatePair;
 $('loadPair').onclick=()=>{if(pairPreview){commit(pairPreview,'已载入典型变换对及其 ROC。');$('analysis').scrollIntoView()}};
 document.querySelectorAll('#side a').forEach(a=>a.onclick=()=>$('side').classList.remove('open'));
 
+function tabs(id,selected){
+ const buttons=Array.from($(id).querySelectorAll('[role=tab]'));
+ function activate(tab){
+  for(const button of buttons){
+   const active=button===tab;
+   button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
+   $(button.getAttribute('aria-controls')).hidden=!active
+  }
+ }
+ for(const [index,button] of buttons.entries()){
+  button.onclick=()=>activate(button);
+  button.onkeydown=e=>{
+   const position={ArrowLeft:(index+buttons.length-1)%buttons.length,ArrowRight:(index+1)%buttons.length,Home:0,End:buttons.length-1}[e.key];
+   if(position===undefined)return;
+   e.preventDefault();buttons[position].focus();activate(buttons[position])
+  }
+ }
+ activate($(selected))
+}
+function chartX(svg,e){
+ return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x
+}
+function cursor(svg,x,y1,y2){
+ let marker=svg.querySelector('.read-cursor');
+ if(!marker){
+  marker=make('line',{class:'read-cursor',y1,y2,stroke:'#657b9b','stroke-dasharray':'4 4','pointer-events':'none'},svg);
+ }
+ marker.setAttribute('x1',x);marker.setAttribute('x2',x)
+}
+function bindReadout(svg,id,toIndex,render){
+ const slider=$(id);
+ let i=Number(slider.value);
+ i=Math.min(Number(slider.max),Math.max(Number(slider.min),i));
+ slider.value=i;render(i);
+ slider.oninput=()=>render(+slider.value);
+ svg.onclick=e=>{
+  slider.value=toIndex(chartX(svg,e));
+  render(+slider.value)
+ }
+}
+function exactNumber(id,value){
+ const field=$(id);field.value=F(value);field.dataset.shown=field.value;field.dataset.exact=value
+}
+const exactExpression=m=>[m.n,m.d].map(poly=>'('+poly.map((v,k)=>v===0?'':'('+v+')'+(k?'*z'+(k>1?'^'+k:''):'')).filter(Boolean).join('+').replace(/^$/,'0')+')').join('/');
+const expression=$('expression');
+expression.onfocus=()=>{
+ if(expression.value===input(S.m))expression.value=exactExpression(S.m)
+};
+expression.onblur=()=>{
+ if(expression.value===exactExpression(S.m))expression.value=input(S.m)
+};
+for(const [field,button] of [['amp','exp'],['base','exp'],['start','fir'],['xs','fir'],['h','setH']]){
+ $(field).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$(button).click()}})
+}
+
 function init(){
+ tabs('inputTabs','exprTab');tabs('plotTabs','timePlotTab');$('sampleIndex').value=0;
  const current=versions.at(-1);
- $('badge').textContent=' / V'+current;
+ $('badge').textContent='V'+current;
  document.title='Z-Transform Explorer · V'+current;
  versions.forEach((version,k)=>{
    const entry=document.createElement('details');
@@ -698,4 +824,5 @@ $('close').onclick=()=>$('side').classList.remove('open');
 
 S={m:model(parse('z/((z-0.5)*(z-2))')),i:1};history.push(S);pos=0;showH();init()
 })();
+
 </script></body></html>
