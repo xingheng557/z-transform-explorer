@@ -105,7 +105,14 @@ main{max-width:1570px;margin-top:16px;grid-template-columns:minmax(0,1fr) 184px}
 .input-box label{white-space:nowrap;font-family:Cambria,Georgia,serif;font-style:italic}.input-box input{border:0;background:none}
 .input-box:focus-within{outline:2px solid #805ab8;outline-offset:1px}
 .formula{font-family:Cambria,Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
-.eq-row{background:white;margin:6px 0;font-size:16px}
+.source-group{margin-top:12px;padding-top:10px}
+.signal-parameters{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:5px 10px}
+.signal-parameters label{display:grid;gap:4px;align-content:start;font-weight:600}
+.signal-parameters input,.signal-parameters select{width:100%;margin:0;font-variant-numeric:tabular-nums}
+#kind{margin:0;color:var(--muted);font-size:12px}
+.pair-display{background:white;padding:0;font-size:16px}
+.pair-display>div{padding:8px 10px}
+.pair-display>div+div{border-top:1px solid var(--line)}
 .panel-head{font-size:13px;color:var(--muted)}
 .plot-tools,.readbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
 .window-buttons{display:flex;gap:5px}.window-buttons button{padding:4px 8px}
@@ -141,16 +148,17 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,s
 <p id="pairErr" role="status"></p><div id="pairWork"><div id="pairEq" class="formula"></div><p id="pairRoc" class="details"></p><h4>正变换推导</h4><ol id="pairProof"></ol></div>
 </details></div>
 <div class="tabs" id="inputTabs" role="tablist" aria-label="输入方式"><button type="button" id="exprTab" role="tab" aria-controls="exprPanel">按 X(z) 输入</button><button type="button" id="timeInputTab" role="tab" aria-controls="timeInputPanel">按 x[n] 输入</button></div>
-<div id="exprPanel" role="tabpanel" aria-labelledby="exprTab"><div class="input-box"><label for="expression">X(z) =</label><input id="expression" class="wide" aria-label="输入 X(z)" autocomplete="off" spellcheck="false"></div>
-<div class="buttonrow"><button id="apply" class="primary">应用表达式</button><button id="restore">恢复当前式</button></div>
-<p class="hint">回车应用。乘法写 *，幂写 ^。分子、分母各至 12 阶。</p></div>
+<div id="exprPanel" role="tabpanel" aria-labelledby="exprTab"><div class="input-box"><label for="expression">X(z) =</label><input id="expression" class="wide" aria-label="输入 X(z)" title="乘法写 *，幂写 ^，最多 12 阶。Enter 应用，Esc 恢复当前式。" autocomplete="off" spellcheck="false"></div>
+<div class="buttonrow"><button id="apply" class="primary">应用</button></div></div>
 <div id="timeInputPanel" role="tabpanel" aria-labelledby="timeInputTab"><div class="controls"><label>幅度 A<input id="amp" type="number" value="1" step="any"></label><label>底数 a<input id="base" type="number" value="0.8" step="any"></label><button id="exp">应用 Aaⁿu[n]</button></div>
 <div class="buttonrow"><label>起点 n₀<input type="number" id="start" value="0"></label><button id="fir">应用有限序列</button></div>
 <input class="wide" id="xs" aria-label="有限序列样值" value="1, 2, 3, 2, 1"><p class="hint">按 n 递增输入，可用逗号或空格分隔。最多 13 项，索引 −12 到 12。</p></div>
 <div id="msg" role="status"></div>
-<div class="source-group"><h3>收敛域 ROC</h3><div id="rocs" class="buttonrow"></div><p class="details" id="kind"></p><div id="basic"></div></div>
-<div class="source-group"><h3>当前变换对</h3><div class="formula eq-row" id="sequence"></div><div class="formula eq-row" id="formula"></div>
-<p class="hint">公式和读数最多显示两位小数。编辑 X(z) 时显示原始系数。</p></div>
+<div class="source-group signal-parameters">
+<label class="roc-field" for="rocs">收敛域 ROC<select id="rocs"></select></label>
+<label class="gain-field" for="K">增益 K<input id="K" type="number" step="any" title="修改后按 Enter 或离开输入框应用"></label>
+<p id="kind"></p></div>
+<div class="source-group"><h3>当前变换对</h3><div class="formula pair-display"><div id="sequence"></div><div id="formula"></div></div></div>
 </div>
 <div class="visualization">
 <div class="tabs" id="plotTabs" role="tablist" aria-label="分析图表"><button type="button" id="timePlotTab" role="tab" aria-controls="timePlotPanel">时域序列</button><button type="button" id="zPlotTab" role="tab" aria-controls="zPlotPanel">Z 平面</button><button type="button" id="freqPlotTab" role="tab" aria-controls="freqPlotPanel">频率响应</button></div>
@@ -377,6 +385,9 @@ function formula(m,name='X'){
 }
 const point=p=>C(p)+(p.count>1?'（'+p.count+' 重）':'');
 const list=m=>['Z','P'].map(t=>(t==='P'?'极点 ':'零点 ')+(zero(m.n)?'零函数无孤立零极点':m[t].map(p=>point(p).replace(' + ',' ± ')).join('，')||'无')).join('　');
+function joinSequence(terms){
+ return terms.join(' + ').replace(/\((-?[\d.]+(?:e[+-]?\d+)?)\)(?=·)/g,'$1').replace(/ \+ -/g,' − ').replace(/^-/,'−')
+}
 function seq({m,i},name='x'){
  let all=[];
  if(m.terms.length&&m.terms.every(({p,k})=>abs(p)&&k===1)){
@@ -390,7 +401,7 @@ function seq({m,i},name='x'){
   }
   if(Math.abs(constant)>1e-8)all.unshift(F(constant)+'δ[n]');
   m.q.forEach((x,k)=>{if(k&&x)all.push(F(x)+'δ[n+'+k+']')});
-  return name+'[n] = '+all.join(' + ')
+  return name+'[n] = '+joinSequence(all)
  }
  m.q.forEach((x,k)=>{if(x)all.push(F(x)+'δ[n'+(k?'+'+k:'')+']')});
  for(const {p,k,A} of m.terms){
@@ -402,7 +413,7 @@ function seq({m,i},name='x'){
   if(k>1)term+=' C('+(right?'n−1':k-1+'−n')+', '+(k-1)+')';
   all.push(term+(right?' u[n−'+k+']':' u[−n]'))
  }
- return name+'[n] = '+(all.join(' + ')||'0')
+ return name+'[n] = '+(joinSequence(all)||'0')
 }
 function plane(id,s,other=null,bound=null,orange=false){
  const svg=$(id);svg.replaceChildren();
@@ -460,7 +471,7 @@ function paint(s,B){
  $('short').setAttribute('aria-pressed',String(start===-8));$('long').setAttribute('aria-pressed',String(start===-16));
  $('formula').innerHTML=formula(m);$('sequence').innerHTML=seq(s);
  $('points').textContent=list(m);plane('zplot',s,null,B);stem('stem',[vals(s)]);drawFrequency(m,i);
- $('kind').textContent=roc(m,i)+'　·　'+support(m,i);
+ $('kind').textContent=support(m,i);
 
  lab(s);derive(s)
 }
@@ -535,10 +546,9 @@ function refresh(){
   exactNumber('amp',m.K);exactNumber('base',-m.d[0])
  }
  $('expression').value=input(m);$('rocs').replaceChildren();
- for(let j=0;j<=m.r.length;j++)btn('rocs',roc(m,j),()=>commit({m,i:j}),i===j);
- $('basic').innerHTML='<div class="controls"><label>增益 K<input id="K" type="number" value="'+F(m.K)+'"></label><button id="gain">应用增益</button></div>';
- exactNumber('K',m.K);
- $('gain').onclick=()=>attempt(()=>{const K=num('K');if(!K||!m.K)err('请选择非零信号与非零增益。');commit({m:model(times(m,K/m.K)),i})});
+ for(let j=0;j<=m.r.length;j++)$('rocs').add(new Option(roc(m,j),j));
+ $('rocs').value=i;
+ exactNumber('K',m.K);$('K').disabled=!m.K;
  sliders();paint(S);
 }
 $('pick').onchange=()=>{sel=$('pick').value;fields()};
@@ -560,8 +570,22 @@ $('zplot').onpointermove=e=>{
 $('zplot').onpointerup=()=>{const next=drag?.next;drag=null;if(next)finish(next);else refresh()};
 $('zplot').onpointercancel=()=>{drag=null;refresh()};
 $('apply').onclick=()=>attempt(()=>{if([input(S.m),exactExpression(S.m)].includes($('expression').value))return msg('表达式未变更。');propose(model(parse($('expression').value)))});
-$('restore').onclick=()=>{refresh();msg()};
-$('expression').onkeydown=e=>{if(e.key==='Enter')$('apply').click()};
+$('expression').onkeydown=e=>{
+ if(e.key==='Enter')$('apply').click();
+ if(e.key==='Escape'){e.currentTarget.value=input(S.m);e.currentTarget.blur();msg()}
+};
+$('rocs').onchange=()=>selectROC(Number($('rocs').value));
+$('K').onchange=()=>{
+ const {m,i}=S;
+ try{
+  const K=num('K');
+  if(!K)err('增益不能为零。');
+  if(K!==m.K)commit({m:model(times(m,K/m.K)),i})
+ }catch(e){
+  exactNumber('K',m.K);msg(e.message,true)
+ }
+};
+$('K').onkeydown=e=>{if(e.key==='Enter')e.currentTarget.blur()};
 $('exp').onclick=()=>attempt(()=>{const m=model({n:[0,num('amp')],d:[-num('base'),1]});commit({m,i:m.r.length})});
 $('fir').onclick=()=>attempt(()=>commit({m:finite(($('xs').value===$('xs').dataset.shown?$('xs').dataset.exact:$('xs').value).trim().split(/[,，\s]+/).map(x=>x===''?NaN:Number(x)),num('start')),i:0}));
 for(const [id,n] of [['short',1],['long',2]])$(id).onclick=()=>{start=-8*n;end=12*n;paint(S)};
@@ -644,7 +668,7 @@ function support(m,i){
  return i===m.r.length?'右边序列':'双边序列'
 }
 function selectROC(i){
- if(i!==S.i)commit({m:S.m,i},'已切换 ROC，X(z) 保持不变。')
+ if(i!==S.i)commit({m:S.m,i})
 }
 function regionAt(e){
  const svg=$('zplot'),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
@@ -656,11 +680,9 @@ function hoverROC(e){
  if(drag||e.target.closest('g'))return;
  const j=regionAt(e);
  $('rocHover').textContent=j<0?'极点圆不在 ROC 内。':'点击选择 '+roc(S.m,j)+' · '+support(S.m,j)+(unit(S.m,j)?' · 包含单位圆':' · 不含完整单位圆');
- document.querySelectorAll('#rocs button').forEach((b,k)=>b.style.outline=k===j?'2px solid #62bbab':'')
 }
 function clearHover(){
  $('rocHover').textContent='点击图中空白区域选择 ROC，拖动 × 或 ○ 调整极点或零点。';
- document.querySelectorAll('#rocs button').forEach(b=>b.style.outline='')
 }
 $('zplot').addEventListener('pointermove',hoverROC);
 $('zplot').addEventListener('pointerleave',clearHover);
@@ -781,10 +803,10 @@ $('pairChoice').onchange=()=>{
   $('pa').value='0.8';$('pw').value='0.25';$('pn').value='5';
  }
  updatePair();
- if(pairPreview)commit(pairPreview,'已载入典型变换对及其 ROC。');
+ if(pairPreview)commit(pairPreview);
 };
 $('loadPair').onclick=()=>{
- if(pairPreview)commit(pairPreview,'已应用变换对参数。')
+ if(pairPreview)commit(pairPreview)
 };
 document.querySelectorAll('#side a').forEach(a=>a.onclick=()=>$('side').classList.remove('open'));
 
@@ -871,7 +893,7 @@ $('resetSignal').onclick=()=>{
  }
  $('sampleIndex').value=0;$('freqIndex').value=0;
  $('pairChoice').value='';$('pairSettings').open=false;updatePair();
- commit(defaultSignal,'已恢复默认原信号与观察范围。')
+ commit(defaultSignal)
 };
 S=defaultSignal;showH();init()
 })();
