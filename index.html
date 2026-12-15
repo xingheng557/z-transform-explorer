@@ -67,7 +67,10 @@ label{font-size:13px}label input{margin-left:5px;width:78px}#msg{position:sticky
 #rocHover{min-height:22px;color:var(--teal);font-size:13px}
 #zplot{cursor:crosshair}
 #pairWork .formula,#steps .formula{margin:9px 0}
+.source-pairs{display:grid;gap:5px;margin-bottom:12px}
+.source-pairs label[for=pairChoice]{font-weight:600}
 #pairChoice{font-weight:600;width:100%}
+#pairSettings>summary{margin:5px 0;color:var(--teal);font-size:13px}
 #pairWork{margin-top:10px;min-width:0}
 #pairWork details{margin-top:10px}
 #pairErr:empty{display:none}
@@ -126,21 +129,24 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,s
 <div class="analysis-layout">
 <div class="source">
 <h3>编辑原信号</h3>
-<div class="tabs" id="inputTabs" role="tablist" aria-label="输入方式"><button type="button" id="exprTab" role="tab" aria-controls="exprPanel">按 X(z) 输入</button><button type="button" id="timeInputTab" role="tab" aria-controls="timeInputPanel">按 x[n] 输入</button><button type="button" id="pairsTab" role="tab" aria-controls="pairsPanel">典型变换对</button></div>
+<div class="source-pairs">
+<label for="pairChoice">典型变换对</label>
+<select id="pairChoice"><option value="">选择并载入示例</option></select>
+<details id="pairSettings" hidden><summary>参数与推导</summary>
+<div class="controls">
+<label id="aLabel">底数 a<input type="number" step="0.05" value="0.80" id="pa"></label>
+<label id="wLabel">角频率 ω₀ / π<input type="number" step="0.05" value="0.25" id="pw"></label>
+<label id="nLabel">长度 N<input type="number" step="1" min="1" max="12" value="5" id="pn"></label>
+<button class="primary" id="loadPair">应用参数</button></div>
+<p id="pairErr" role="status"></p><div id="pairWork"><div id="pairEq" class="formula"></div><p id="pairRoc" class="details"></p><h4>正变换推导</h4><ol id="pairProof"></ol></div>
+</details></div>
+<div class="tabs" id="inputTabs" role="tablist" aria-label="输入方式"><button type="button" id="exprTab" role="tab" aria-controls="exprPanel">按 X(z) 输入</button><button type="button" id="timeInputTab" role="tab" aria-controls="timeInputPanel">按 x[n] 输入</button></div>
 <div id="exprPanel" role="tabpanel" aria-labelledby="exprTab"><div class="input-box"><label for="expression">X(z) =</label><input id="expression" class="wide" aria-label="输入 X(z)" autocomplete="off" spellcheck="false"></div>
 <div class="buttonrow"><button id="apply" class="primary">应用表达式</button><button id="restore">恢复当前式</button></div>
 <p class="hint">回车应用。乘法写 *，幂写 ^。分子、分母各至 12 阶。</p></div>
 <div id="timeInputPanel" role="tabpanel" aria-labelledby="timeInputTab"><div class="controls"><label>幅度 A<input id="amp" type="number" value="1" step="any"></label><label>底数 a<input id="base" type="number" value="0.8" step="any"></label><button id="exp">应用 Aaⁿu[n]</button></div>
 <div class="buttonrow"><label>起点 n₀<input type="number" id="start" value="0"></label><button id="fir">应用有限序列</button></div>
 <input class="wide" id="xs" aria-label="有限序列样值" value="1, 2, 3, 2, 1"><p class="hint">按 n 递增输入，可用逗号或空格分隔。最多 13 项，索引 −12 到 12。</p></div>
-<div id="pairsPanel" role="tabpanel" aria-labelledby="pairsTab" hidden>
-<div class="controls"><select id="pairChoice" aria-label="典型变换对"></select>
-<label id="aLabel">底数 a<input type="number" step="0.05" value="0.80" id="pa"></label>
-<label id="wLabel">角频率 ω₀ / π<input type="number" step="0.05" value="0.25" id="pw"></label>
-<label id="nLabel">长度 N<input type="number" step="1" min="1" max="12" value="5" id="pn"></label>
-<button class="primary" id="loadPair">载入原信号</button></div>
-<p id="pairErr" role="status"></p><div id="pairWork"><div id="pairEq" class="formula"></div><p id="pairRoc" class="details"></p><details><summary>正变换推导</summary><ol id="pairProof"></ol></details></div>
-<p class="hint">修改参数先预览。点击“载入原信号”后，可切换到「Z 平面」调整零极点，或在性质实验室继续变换。</p></div>
 <div id="msg" role="status"></div>
 <div class="source-group"><h3>典型示例</h3><div class="buttonrow" id="presets"></div></div>
 <div class="source-group"><h3>收敛域 ROC</h3><div id="rocs" class="buttonrow"></div><p class="details" id="kind"></p><div id="basic"></div></div>
@@ -693,7 +699,6 @@ const pairs=[
  ['单位冲激','impulse'],['单位阶跃','step'],['右边指数','right'],['左边指数','left'],['双边指数','both'],['斜坡序列','ramp'],['有限矩形脉冲','rect'],['正弦序列','sin'],['余弦序列','cos'],['衰减振荡','decay']
 ];
 for(const [label,key] of pairs)$('pairChoice').add(new Option(label,key));
-$('pairChoice').value='right';
 function pairData(key,a,w,N){
  const geom='利用 ∑<sub>l=0</sub><sup>∞</sup> q<sup>l</sup> = 1/(1−q)，要求 |q| &lt; 1。';
  let m,i=0,x,lines;
@@ -734,10 +739,13 @@ function pairData(key,a,w,N){
 let pairPreview;
 function updatePair(){
  const key=$('pairChoice').value;
+ $('pairSettings').hidden=!key;
+ $('pairErr').textContent='';pairPreview=null;
+ $('pairWork').hidden=true;$('loadPair').disabled=true;
+ if(!key)return;
  $('aLabel').hidden=!['right','left','both','decay'].includes(key);
  $('wLabel').hidden=!['sin','cos','decay'].includes(key);
  $('nLabel').hidden=key!=='rect';
- $('pairErr').textContent='';pairPreview=null;
  try{
   const data=pairData(key,$('aLabel').hidden?1:num('pa'),$('wLabel').hidden?0:num('pw'),$('nLabel').hidden?1:num('pn'));
   const {m,i,x,lines}=data;
@@ -748,8 +756,17 @@ function updatePair(){
  }catch(e){$('pairErr').textContent=e.message}
  $('pairWork').hidden=!pairPreview;$('loadPair').disabled=!pairPreview
 }
-for(const id of ['pa','pw','pn','pairChoice'])$(id).oninput=updatePair;
-$('loadPair').onclick=()=>{if(pairPreview){commit(pairPreview,'已载入典型变换对及其 ROC。')}};
+for(const id of ['pa','pw','pn'])$(id).oninput=updatePair;
+$('pairChoice').onchange=()=>{
+ if($('pairChoice').value){
+  $('pa').value='0.8';$('pw').value='0.25';$('pn').value='5';
+ }
+ updatePair();
+ if(pairPreview)commit(pairPreview,'已载入典型变换对及其 ROC。');
+};
+$('loadPair').onclick=()=>{
+ if(pairPreview)commit(pairPreview,'已应用变换对参数。')
+};
 document.querySelectorAll('#side a').forEach(a=>a.onclick=()=>$('side').classList.remove('open'));
 
 function tabs(id,selected){
