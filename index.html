@@ -32,7 +32,7 @@ button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}button
 .plot{display:block;width:100%;height:295px;touch-action:none}.legend{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:14px}
 .color{font-weight:bold;font-size:17px}.red{color:var(--red)}.blue{color:var(--blue)}.details{margin:11px 0 0;color:#62566d;font-size:13px}
 .foot{padding:18px 0 30px;color:var(--muted);font-size:12px}.timeform{background:#f5faf8;border:1px solid #e2eee9;border-radius:9px;padding:12px}
-.timeform input{width:94px}.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.timeform input{width:94px}
 @media(max-width:850px){.grid{grid-template-columns:1fr}header{padding:20px}.plot{height:265px}}
 
 main{max-width:1560px;display:grid;grid-template-columns:minmax(0,1fr) 206px;gap:18px;align-items:start}
@@ -148,7 +148,6 @@ button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible,s
 <div class="buttonrow"><label>起点 n₀<input type="number" id="start" value="0"></label><button id="fir">应用有限序列</button></div>
 <input class="wide" id="xs" aria-label="有限序列样值" value="1, 2, 3, 2, 1"><p class="hint">按 n 递增输入，可用逗号或空格分隔。最多 13 项，索引 −12 到 12。</p></div>
 <div id="msg" role="status"></div>
-<div class="source-group"><h3>典型示例</h3><div class="buttonrow" id="presets"></div></div>
 <div class="source-group"><h3>收敛域 ROC</h3><div id="rocs" class="buttonrow"></div><p class="details" id="kind"></p><div id="basic"></div></div>
 <div class="source-group"><h3>当前变换对</h3><div class="formula eq-row" id="sequence"></div><div class="formula eq-row" id="formula"></div>
 <p class="hint">公式和读数最多显示两位小数。编辑 X(z) 时显示原始系数。</p></div>
@@ -566,7 +565,6 @@ $('restore').onclick=()=>{refresh();msg()};
 $('expression').onkeydown=e=>{if(e.key==='Enter')$('apply').click()};
 $('exp').onclick=()=>attempt(()=>{const m=model({n:[0,num('amp')],d:[-num('base'),1]});commit({m,i:m.r.length})});
 $('fir').onclick=()=>attempt(()=>commit({m:finite(($('xs').value===$('xs').dataset.shown?$('xs').dataset.exact:$('xs').value).trim().split(/[,，\s]+/).map(x=>x===''?NaN:Number(x)),num('start')),i:0}));
-for(const [name,expr,i] of [['右边指数','z/(z-0.8)',1],['二阶双边','z/((z-0.5)*(z-2))',1],['重极点','z/(z-0.5)^2',1],['有限序列','1+2*z^-1+z^-2',0],['共轭振荡','z/(z^2-z+0.64)',1]])btn('presets',name,()=>commit({m:model(parse(expr)),i}));
 for(const [id,step] of [['undo',-1],['redo',1]])$(id).onclick=()=>{stop();S=history[pos+=step];refresh();msg()};
 for(const [id,n] of [['short',1],['long',2]])$(id).onclick=()=>{start=-8*n;end=12*n;paint(S)};
 
@@ -695,11 +693,34 @@ function derive(s){
  lines.push(...rules,'比较 z<sup>−n</sup> 的系数并合并各项。<div class="formula">'+seq(s)+'</div>');
  $('proof').innerHTML=lines.map(x=>'<li>'+x+'</li>').join('')
 }
-const pairs=[
+const extraPairs={
+ bilateral: {
+  label:'二阶双边', expression:'z/((z-0.5)*(z-2))', roc:1,
+  steps:['将 X(z) 拆成 −(2/3)·z/(z−0.5) 与 (2/3)·z/(z−2)。','取 0.5 &lt; |z| &lt; 2。第一项向右展开，第二项向左展开。']
+ },
+ repeated: {
+  label:'重极点', expression:'z/(z-0.5)^2', roc:1,
+  steps:['令 a = 0.5，对 z/(z−a) 关于 a 求导，得到 z/(z−a)²。','对 aⁿu[n] 作同样的参数求导，得到 n·aⁿ⁻¹u[n−1]。']
+ },
+ finite: {
+  label:'有限序列', expression:'1+2*z^-1+z^-2', roc:0,
+  steps:['x[0]、x[1]、x[2] 分别为 1、2、1。','将三个样值分别乘以 1、z⁻¹、z⁻² 后相加。z = 0 有二重极点。']
+ },
+ conjugate: {
+  label:'共轭振荡', expression:'z/(z^2-z+0.64)', roc:1,
+  steps:['分母有一对共轭根，模长均为 0.8。','选择外侧 ROC。两个共轭指数项相加，得到实值衰减振荡。']
+ }
+};
+const pairs=[...Object.entries(extraPairs).map(([key,pair])=>[pair.label,key]),
  ['单位冲激','impulse'],['单位阶跃','step'],['右边指数','right'],['左边指数','left'],['双边指数','both'],['斜坡序列','ramp'],['有限矩形脉冲','rect'],['正弦序列','sin'],['余弦序列','cos'],['衰减振荡','decay']
 ];
 for(const [label,key] of pairs)$('pairChoice').add(new Option(label,key));
 function pairData(key,a,w,N){
+ const example=extraPairs[key];
+ if(example){
+  const m=model(parse(example.expression));
+  return {m,i:example.roc,lines:example.steps};
+ }
  const geom='利用 ∑<sub>l=0</sub><sup>∞</sup> q<sup>l</sup> = 1/(1−q)，要求 |q| &lt; 1。';
  let m,i=0,x,lines;
  if(key==='impulse'){
@@ -749,7 +770,7 @@ function updatePair(){
  try{
   const data=pairData(key,$('aLabel').hidden?1:num('pa'),$('wLabel').hidden?0:num('pw'),$('nLabel').hidden?1:num('pn'));
   const {m,i,x,lines}=data;
-  $('pairEq').innerHTML='x[n] = '+x+'<br>'+formula(m);
+  $('pairEq').innerHTML=(x===undefined?seq({m,i}):'x[n] = '+x)+'<br>'+formula(m);
   $('pairRoc').textContent='ROC　'+roc(m,i)+'　·　'+list(m);
   $('pairProof').innerHTML=lines.map(x=>'<li>'+x+'</li>').join('');
   pairPreview={m,i}
