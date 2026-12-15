@@ -152,6 +152,12 @@ main{display:block;max-width:1280px}
 .overlay-charts{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .legend .red,.legend .blue{font-size:12px}
 @media(max-width:720px){.analysis-layout{display:block}#compare.grid,.overlay-charts{grid-template-columns:1fr}}
+.chart{position:relative;min-width:0}
+.chart>svg:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.zoom-controls{position:absolute;top:6px;right:6px;display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:7px;background:#ffffffee}
+.zoom-controls button{display:grid;place-items:center;min-width:30px;min-height:30px;padding:0;font-size:16px;line-height:1;color:var(--teal);border-radius:5px}
+#compare .chart>.plot{display:block}
+#plotTabs{margin-bottom:12px}
 </style></head><body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">Z</span><div><h1>Z 变换实验室</h1><p>信号与系统 · 双边 Z 变换</p></div></div><details id="releaseMenu"><summary>更新记录 <span id="badge"></span></summary><div class="card" id="versions"></div></details></header>
 <main><div class="workspace">
@@ -189,7 +195,7 @@ main{display:block;max-width:1280px}
 </div>
 <div class="visualization">
 <div class="tabs" id="plotTabs" role="tablist" aria-label="分析图表"><button type="button" id="timePlotTab" role="tab" aria-controls="timePlotPanel">时域序列</button><button type="button" id="zPlotTab" role="tab" aria-controls="zPlotPanel">Z 平面</button><button type="button" id="freqPlotTab" role="tab" aria-controls="freqPlotPanel">频率响应</button></div>
-<div id="timePlotPanel" role="tabpanel" aria-labelledby="timePlotTab"><label class="plot-tools">观察范围<select id="sampleWindow"><option value="1">−8 至 12</option><option value="2">−16 至 24</option></select></label>
+<div id="timePlotPanel" role="tabpanel" aria-labelledby="timePlotTab">
 <svg class="plot" id="stem" viewBox="0 0 520 295" aria-label="原信号时域序列图"></svg>
 <div class="readbar"><label for="sampleIndex">样点 n</label><input type="range" id="sampleIndex" step="1"><output id="samples" for="sampleIndex"></output></div></div>
 <div id="zPlotPanel" role="tabpanel" aria-labelledby="zPlotTab"><svg class="plot" id="zplot" viewBox="0 0 520 295" aria-label="原信号零极点图"></svg>
@@ -362,30 +368,40 @@ const M={format,unitCircleInROC:unit,response};
   }
   const line=(svg,x1,y1,x2,y2,stroke='#dce6ef',width=1)=>make('line',{x1,y1,x2,y2,stroke,'stroke-width':width},svg);
   const text=(svg,x,y,label,attrs={})=>make('text',{x,y,fill:'#66788e','font-size':11,...attrs},svg,label);
-  function drawFrequency(m,roc) {
-    const svg=$('freq');svg.replaceChildren();
-    make('rect',{x:0,y:0,width:520,height:295,fill:'#fff'},svg);
-    const okay=M.unitCircleInROC(m,roc);
-    $('frequencyReader').hidden=!okay;
-    svg.onclick=null;
-    $('freqDetail').textContent=okay?'单位圆属于 ROC。':'';
-    if(!okay){text(svg,260,140,'当前 ROC 不包含单位圆',{'text-anchor':'middle','font-size':16});return}
-    const vals=Array.from({length:241},(_,i)=>M.response(m,(i/120-1)*Math.PI));
-    const max=Math.max(.1,...vals.map(x=>x.mag));
-    const x=i=>40+i*450/240,ym=v=>126-100*v/max,yp=v=>223-40*v/Math.PI;
-    for(const y of [126,223])line(svg,40,y,492,y,'#9aaabe');
-    line(svg,40,18,40,269,'#9aaabe');
-    for(const [i,lbl] of [[0,'−π'],[120,'0'],[240,'π']])text(svg,x(i),282,lbl,{'text-anchor':'middle'});
-    function path(f,stroke){make('path',{d:vals.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+f(v).toFixed(1)).join(' '),fill:'none',stroke,'stroke-width':2},svg)}
-    path(v=>ym(v.mag),'#087e75');path(v=>yp(v.phase),'#3468c9');
-    text(svg,49,24,'|X|（峰值 '+M.format(max)+'）',{fill:'#087e75'});
-    text(svg,49,184,'相位（−π 至 π）',{fill:'#3468c9'});
-    bindReadout(svg,'freqIndex',px=>Math.round((px-40)*240/450)-120,index=>{
-     const v=vals[index+120];
-     cursor(svg,x(index+120),24,262);
-     $('frequencyReadout').textContent='ω/π = '+F(index/120)+'　幅值 '+F(v.mag)+'　相位 '+(v.mag<1e-10?'无定义':F(v.phase*180/Math.PI)+'°')
-    });
-  }
+function drawFrequency(m,roc){
+ const svg=$('freq');zoomChart(svg,'frequency');svg.replaceChildren();
+ make('rect',{x:0,y:0,width:520,height:295,fill:'#fff'},svg);
+ const okay=M.unitCircleInROC(m,roc);
+ $('frequencyReader').hidden=!okay;svg.parentElement.lastElementChild.hidden=!okay;
+ svg.onclick=null;
+ $('freqDetail').textContent=okay?'单位圆属于 ROC。':'';
+ if(!okay){text(svg,260,140,'当前 ROC 不包含单位圆',{'text-anchor':'middle','font-size':16});return}
+ const at=i=>frequencyMin+(frequencyMax-frequencyMin)*i/240;
+ const values=Array.from({length:241},(_,i)=>M.response(m,at(i)*Math.PI));
+ const peak=Math.max(.01,...values.map(v=>v.mag));
+ const x=i=>54+i*438/240,ym=v=>128-90*v/peak,yp=v=>200-48*v/Math.PI;
+ for(const v of [0,peak/2,peak]){
+  line(svg,54,ym(v),492,ym(v),gridColor);text(svg,49,ym(v)+4,F(v),{'text-anchor':'end'})
+ }
+ for(const deg of [-180,0,180]){
+  const y=yp(deg*Math.PI/180);line(svg,54,y,492,y,gridColor);text(svg,49,y+4,deg+'°',{'text-anchor':'end'})
+ }
+ for(const v of ticks(frequencyMin,frequencyMax,6)){
+  const xx=x((v-frequencyMin)*240/(frequencyMax-frequencyMin));
+  line(svg,xx,38,xx,248,gridColor);text(svg,xx,272,F(v),{'text-anchor':'middle'})
+ }
+ line(svg,54,38,54,248,axisColor);line(svg,54,248,492,248,axisColor);
+ text(svg,54,22,'幅值 |X|',{fill:'#087e75'});text(svg,54,147,'相位',{fill:'#3468c9'});text(svg,478,287,'ω/π');
+ function curve(f,stroke){
+  make('path',{d:values.map((v,i)=>(i?'L':'M')+x(i).toFixed(2)+' '+f(v).toFixed(2)).join(' '),fill:'none',stroke,'stroke-width':2},svg)
+ }
+ curve(v=>ym(v.mag),'#087e75');curve(v=>yp(v.phase),'#3468c9');
+ bindReadout(svg,'freqIndex',px=>Math.round((px-54)*240/438)-120,index=>{
+  const v=values[index+120];
+  cursor(svg,x(index+120),32,248);
+  $('frequencyReadout').textContent='ω/π = '+F(at(index+120))+'　幅值 '+F(v.mag)+'　相位 '+(v.mag<1e-10?'无定义':F(v.phase*180/Math.PI)+'°')
+ });
+}
 
 const versions=['3.0','3.1','4.0','4.1','5.0'],titles=['序列与重极点','零极点编辑','性质实验室','动态对比','收敛域与推导'];
 const notes=['加入有限长序列、原点极点、重极点和多项式部分的逆变换。试试切换重极点的内外 ROC。','新增零极点拖动、增删和重数编辑。用图下滑块改变半径、角度和实轴位置。','新增时移、反转、指数加权、乘以 n、线性和卷积。可将结果继续用于下一次变换。','新增分屏、叠加对比和参数播放。两图共用刻度，便于对照零极点、ROC 和时域样值。','点击 Z 平面切换收敛域。新增 10 组典型变换对和随信号更新的逆变换推导。实验区采用左侧输入与右侧图表切换，支持时域与频域点选读数。'];
@@ -438,9 +454,66 @@ function seq({m,i},name='x'){
  }
  return name+'[n] = '+(joinSequence(all)||'0')
 }
+const axisColor='#95a1b1',gridColor='#e9e5ef';
+let planeScale=1,frequencyMin=-1,frequencyMax=1;
+const limitTo=(value,min,max)=>Math.min(max,Math.max(min,value));
+function ticks(min,max,count=6){
+ const ideal=(max-min)/count,base=10**Math.floor(Math.log10(ideal));
+ const step=([1,2,2.5,5,10].find(n=>n>=ideal/base)||10)*base;
+ return Array.from({length:Math.max(0,Math.floor(max/step+1e-9)-Math.ceil(min/step-1e-9)+1)},(_,i)=>(Math.ceil(min/step-1e-9)+i)*step)
+}
+function zoomChart(svg,kind){
+ if(svg.dataset.zoom)return;
+ svg.dataset.zoom=kind;svg.setAttribute('tabindex','0');
+ const wrapper=document.createElement('div');wrapper.className='chart';
+ svg.before(wrapper);wrapper.append(svg);
+ const bar=document.createElement('div');bar.className='zoom-controls';wrapper.append(bar);
+ for(const [symbol,label,action] of [['−','缩小','out'],['＋','放大','in']]){
+  const button=document.createElement('button');button.type='button';button.textContent=symbol;
+  button.setAttribute('aria-label',label+'图形');button.title=label;
+  button.onclick=()=>applyZoom(svg,kind,action);
+  bar.append(button)
+ }
+ svg.setAttribute('aria-description','加号放大，减号缩小，0 复位。');
+ svg.addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&document.activeElement!==svg)return;
+  e.preventDefault();applyZoom(svg,kind,e.deltaY<0?'in':'out',e)
+ },{passive:false});
+ svg.addEventListener('dblclick',e=>{e.preventDefault();applyZoom(svg,kind,'reset')});
+ svg.addEventListener('keydown',e=>{
+  const action={'+':'in','=':'in','-':'out','0':'reset'}[e.key];
+  if(action){e.preventDefault();applyZoom(svg,kind,action)}
+ });
+}
+function applyZoom(svg,kind,action,event){
+ if(drag)return;
+ const multiplier=action==='in'?0.7:1/0.7,reset=action==='reset';
+ if(kind==='time'){
+  const span=reset?20:limitTo(Math.round((end-start)*multiplier),4,72);
+  const fraction=event?limitTo((chartX(svg,event)-54)/438,0,1):.5;
+  const anchor=start+fraction*(end-start);
+  start=reset?-8:limitTo(Math.round(anchor-fraction*span),-36,36-span);end=start+span;
+ }else if(kind==='plane'){
+  planeScale=reset?1:limitTo(planeScale/multiplier,.2,16)
+ }else{
+  if(!unit(S.m,S.i))return;
+  const span=reset?2:limitTo((frequencyMax-frequencyMin)*multiplier,.05,2);
+  const fraction=event?limitTo((chartX(svg,event)-54)/438,0,1):.5;
+  const center=frequencyMin+fraction*(frequencyMax-frequencyMin);
+  frequencyMin=reset?-1:limitTo(center-fraction*span,-1,1-span);frequencyMax=frequencyMin+span;
+ }
+ const focusIndex=[...svg.parentElement.children[1].children].indexOf(document.activeElement);
+ const focusChart=document.activeElement===svg;
+ paint(S);
+ const chart=$(svg.id);
+ if(chart&&chart!==svg&&(focusChart||focusIndex>=0)){
+  (focusChart?chart:chart.parentElement.children[1].children[focusIndex]).focus({preventScroll:true})
+ }
+}
+
 function plane(id,s,other=null,bound=null,orange=false){
- const svg=$(id);svg.replaceChildren();
- const states=other?[s,other]:[s],B=bound||extent(...states),u=120/B;
+ const svg=$(id);zoomChart(svg,'plane');svg.replaceChildren();
+ const states=other?[s,other]:[s],B=bound??extent(...states)/planeScale,u=120/B;
  svg.dataset.bound=B;
  states.forEach(({m,i},j)=>{
   const [a,b]=interval(m,i),color=j||orange?'#d97824':'#09877b';
@@ -448,9 +521,21 @@ function plane(id,s,other=null,bound=null,orange=false){
   make('path',{d:disk(isFinite(b)?b*u:360)+(a?disk(a*u):''),'fill-rule':'evenodd',fill:color,opacity:.12},svg);
   m.r.forEach(r=>make('circle',{cx:260,cy:147,r:r*u,stroke:color,fill:'none','stroke-dasharray':'3 4'},svg));
  });
- line(svg,0,147,520,147,'#93a6ba');line(svg,260,0,260,295,'#93a6ba');
+
+ for(const v of ticks(-230/u,230/u,8)){
+  if(Math.abs(v)<1e-12)continue;
+  const x=260+v*u;line(svg,x,30,x,282,'#dfe2ec');
+  text(svg,x,164,F(v),{'text-anchor':'middle'})
+ }
+ for(const v of ticks(-127/u,112/u,5)){
+  if(Math.abs(v)<1e-12)continue;
+  const y=147-v*u;line(svg,25,y,495,y,'#dfe2ec');
+  text(svg,255,y-4,F(v),{'text-anchor':'end'})
+ }
+ line(svg,14,147,510,147,axisColor);line(svg,260,20,260,284,axisColor);
+ text(svg,250,164,'0',{'text-anchor':'end'});
  make('circle',{cx:260,cy:147,r:u,stroke:'#64768a',fill:'none','stroke-dasharray':'7 5'},svg);
- text(svg,492,138,'Re');text(svg,267,16,'Im');text(svg,261+u,163,'1');
+ text(svg,494,140,'Re');text(svg,267,17,'Im');
  states.forEach(({m,i},j)=>{
   text(svg,10,18+j*16,(j||orange?'Y':'X')+' · '+roc(m,i),{fill:j||orange?'#c46313':'#087e75'});
   for(const t of ['Z','P'])m[t].forEach((p,k)=>{
@@ -471,27 +556,36 @@ function plane(id,s,other=null,bound=null,orange=false){
 const extent=(...states)=>Math.max(1.45,...states.flatMap(({m})=>[...m.P,...m.Z].map(p=>abs(p)*1.16)));
 function vals({m,i}){return Array.from({length:end-start+1},(_,k)=>sample(m,i,start+k))}
 function stem(id,rows,lim=null,orange=false){
- const svg=$(id);svg.replaceChildren();lim=lim||Math.max(.01,...rows.flat().map(Math.abs));
- const x=n=>44+(n-start)*450/(end-start);
- line(svg,40,143,505,143,'#98aaba');line(svg,x(0),23,x(0),262,'#98aaba');
- for(let n=start;n<=end;n+=end===12?2:4)text(svg,x(n),278,n,{'text-anchor':'middle'});
- text(svg,6,16,'±'+F(lim));text(svg,505,136,'n');
+ const svg=$(id);zoomChart(svg,'time');svg.replaceChildren();
+ lim=lim||Math.max(.01,...rows.flat().map(Math.abs).filter(Number.isFinite));
+ const x=n=>54+(n-start)*438/(end-start),y=v=>143-v*110/lim;
+ for(const v of [-lim,-lim/2,0,lim/2,lim]){
+  line(svg,54,y(v),492,y(v),v===0?axisColor:gridColor);
+  text(svg,48,y(v)+4,F(v),{'text-anchor':'end'})
+ }
+ const step=Math.max(1,Math.ceil((end-start)/10));
+ for(let n=Math.ceil(start/step)*step;n<=end;n+=step){
+  line(svg,x(n),27,x(n),253,n===0?axisColor:gridColor);
+  text(svg,x(n),273,String(n),{'text-anchor':'middle'})
+ }
+ line(svg,54,27,54,253,axisColor);line(svg,54,253,492,253,axisColor);
+ text(svg,54,18,id==='stem'?'x[n]':'幅值');text(svg,504,273,'n');
  rows.forEach((arr,j)=>arr.forEach((a,k)=>{
-  const color=j||orange?'#d97824':'#3468c9',xx=x(start+k)+(rows.length>1?(j?2:-2):0),y=143-a*112/lim;
-  line(svg,xx,143,xx,y,color,1.7);
-  make('title',{},make('circle',{cx:xx,cy:y,r:3,fill:color},svg),'n = '+(start+k)+'，'+F(a))
- }))
+  if(!Number.isFinite(a))return;
+  const color=j||orange?'#d97824':'#3468c9',xx=x(start+k)+(rows.length>1?(j?2:-2):0),yy=y(a);
+  line(svg,xx,143,xx,yy,color,1.7);
+  make('title',{},make('circle',{cx:xx,cy:yy,r:3,fill:color},svg),'n = '+(start+k)+'，'+F(a))
+ }));
  if(id==='stem'){
   const slider=$('sampleIndex');slider.min=start;slider.max=end;
-  bindReadout(svg,'sampleIndex',px=>Math.round(start+(px-44)*(end-start)/450),n=>{
-   cursor(svg,x(n),24,262);
+  bindReadout(svg,'sampleIndex',px=>Math.round(start+(px-54)*(end-start)/438),n=>{
+   cursor(svg,x(n),25,253);
    $('samples').textContent='n = '+n+'　x['+n+'] = '+F(rows[0][n-start])
   })
  }
 }
 function paint(s,B){
  const {m,i}=s;
- $('sampleWindow').value=start===-8?'1':'2';
  $('formula').innerHTML=formula(m);$('sequence').innerHTML=seq(s);
  $('points').textContent=list(m);plane('zplot',s,null,B);stem('stem',[vals(s)]);drawFrequency(m,i);
  $('kind').textContent=support(m,i);
@@ -624,9 +718,6 @@ $('applyTime').onclick=()=>attempt(()=>{
  const samples=text.trim().split(/[,，\s]+/).map(value=>value===''?NaN:Number(value));
  commit({m:finite(samples,num('start')),i:0})
 });
-$('sampleWindow').onchange=()=>{
- const size=Number($('sampleWindow').value);start=-8*size;end=12*size;paint(S)
-};
 
 const ops={
  shift:['时移','位移 k',-10,10,1,2,'x[n−k] ↔ z<sup>−k</sup>X(z)'],
@@ -660,7 +751,7 @@ function lab(s,original=false){
   if(!$('second').hidden&&loadedH!==$('h').value)err('请先载入修改后的 H(z)，再选择 ROC。');
   Y=original?s:transform(s.m,s.i,op,t,H.m,H.i,op==='linear'?num('b'):1);
   $('use').disabled=original;
-  const states=[s,Y],B=extent(...states),rows=states.map(vals),lim=Math.max(.01,...rows.flat().map(Math.abs));
+  const states=[s,Y],B=extent(...states)/planeScale,rows=states.map(vals),lim=Math.max(.01,...rows.flat().map(Math.abs).filter(Number.isFinite));
   const overlay=mode===1;
   root.className='grid';
   states.forEach(({m,i},k)=>{
@@ -923,14 +1014,14 @@ document.addEventListener('click',e=>{
 
 const defaultSignal={m:model(parse('z/((z-0.5)*(z-2))')),i:1};
 $('resetSignal').onclick=()=>{
- start=-8;end=12;sel='P0';drag=null;
+ start=-8;end=12;planeScale=1;frequencyMin=-1;frequencyMax=1;sel='P0';drag=null;
  for(const id of ['amp','base','start','xs','pa','pw','pn']){
   const field=$(id);
   field.value=field.defaultValue;
   delete field.dataset.shown;
   delete field.dataset.exact
  }
- $('sampleIndex').value=0;$('freqIndex').value=0;
+ $('sampleIndex').min=-8;$('sampleIndex').max=12;$('sampleIndex').value=0;$('freqIndex').value=0;
  $('pairChoice').value='';$('pairSettings').open=false;updatePair();
  $('timeType').value='exp';updateTimeType();
  commit(defaultSignal)
