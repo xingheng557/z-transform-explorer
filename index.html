@@ -455,7 +455,7 @@ function seq({m,i},name='x'){
  return name+'[n] = '+(joinSequence(all)||'0')
 }
 const axisColor='#95a1b1',gridColor='#e9e5ef';
-let planeScale=1,frequencyMin=-1,frequencyMax=1;
+let planeScale=1,frequencyMin=-1,frequencyMax=1,heldPlane;
 const limitTo=(value,min,max)=>Math.min(max,Math.max(min,value));
 function ticks(min,max,count=6){
  const ideal=(max-min)/count,base=10**Math.floor(Math.log10(ideal));
@@ -494,6 +494,8 @@ function applyZoom(svg,kind,action,event){
   const anchor=start+fraction*(end-start);
   start=reset?-8:limitTo(Math.round(anchor-fraction*span),-36,36-span);end=start+span;
  }else if(kind==='plane'){
+  if(heldPlane?.m===S.m)planeScale=extent(S)/heldPlane.B;
+  heldPlane=null;
   planeScale=reset?1:limitTo(planeScale/multiplier,.2,16)
  }else{
   if(!unit(S.m,S.i))return;
@@ -513,7 +515,8 @@ function applyZoom(svg,kind,action,event){
 
 function plane(id,s,other=null,bound=null,orange=false){
  const svg=$(id);zoomChart(svg,'plane');svg.replaceChildren();
- const states=other?[s,other]:[s],B=bound??extent(...states)/planeScale,u=120/B;
+ const fixed=id==='zplot'&&heldPlane?.m===s.m?heldPlane.B:null;
+ const states=other?[s,other]:[s],B=bound??fixed??extent(...states)/planeScale,u=120/B;
  svg.dataset.bound=B;
  states.forEach(({m,i},j)=>{
   const [a,b]=interval(m,i),color=j||orange?'#d97824':'#09877b';
@@ -544,7 +547,7 @@ function plane(id,s,other=null,bound=null,orange=false){
     const g=make('g',{},svg),r=j?9:6;
     if(id==='zplot'){
      g.style.cursor='grab';make('circle',{cx:x,cy:y,r:11,fill:'transparent'},g);
-     g.onpointerdown=e=>{stop();sel=key;drag={u,B,p,key};svg.setPointerCapture(e.pointerId);e.preventDefault()}
+     g.onpointerdown=e=>beginPoint(e,svg,u,B,p,key,sign)
     }
     if(t==='P'){line(g,x-r,y-r,x+r,y+r,col,2.6);line(g,x-r,y+r,x+r,y-r,col,2.6)}
     else make('circle',{cx:x,cy:y,r,fill:'none',stroke:col,'stroke-width':2.6},g);
@@ -636,7 +639,13 @@ function sliders(){
    Object.assign(el,{min,max,step,value:x});el.setAttribute('aria-label',name+title);o.textContent=F(x)+suffix;
    function update(done){
     sel=key;stop();msg();o.textContent=F(+el.value)+suffix;
-    try{const s=change(key,{...move(+el.value),count:p.count});if(done)finish(s);else preview(s)}
+    try{
+     const B=+$('zplot').dataset.bound,s=change(key,{...move(+el.value),count:p.count});
+     if(done){
+      if(s.i!==null&&extent(s)<=B*1.25)heldPlane={m:s.m,B};
+      finish(s)
+     }else preview(s,B)
+    }
     catch(e){if(done)refresh();msg(e.message,true)}
    }
    el.oninput=()=>update(false);el.onchange=()=>update(true);$('sliders').append(row)
@@ -675,17 +684,47 @@ for(const id of ['edit','remove','addP','addZ'])$(id).onclick=()=>attempt(()=>{
  const s=change(key,p,id==='remove');
  if(add||id==='remove'||s.m.r.length!==S.m.r.length)propose(s.m);else finish(s)
 });
-$('zplot').onpointermove=e=>{
- if(!drag)return;
- const {u,B,p,key}=drag,pt=new DOMPoint(e.clientX,e.clientY).matrixTransform($('zplot').getScreenCTM().inverse());
- const x=pt.x-260,y=Math.abs(pt.y-147),a=Math.atan2(y,x),r=abs(p);
+const plot=$('zplot');
+function beginPoint(e,svg,u,B,p,key,sign){
+ if(drag||e.button!==0)return;
+ svg.setPointerCapture(e.pointerId);
+ stop();sel=key;e.preventDefault();
+ drag={u,B,p,key,sign,id:e.pointerId,x:e.clientX,y:e.clientY,
+  inverse:svg.getScreenCTM().inverse(),axis:null};
+}
+plot.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const {u,B,p,key,sign,inverse}=drag;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y,r=abs(p);
+ // Keep one gesture on one constraint, measured from the original grip.
+ if(drag.axis===null){
+  if(Math.hypot(dx,dy)<4)return;
+  drag.axis=!r||(!p.im&&Math.abs(dx)>=Math.abs(dy));
+ }
+ let q;
+ if(drag.axis){
+  q=c(Math.round((p.re+dx*inverse.a/u)*100)/100);
+ }else{
+  const x=p.re*u+dx*inverse.a,y=Math.abs(sign*p.im*u-dy*inverse.d);
+  const length=Math.hypot(x,y);
+  if(length<Math.min(6,r*u*.4))return;
+  q=y<Math.min(3,r*u*.08)?c(Math.sign(x)*r):c(r*x/length,r*y/length);
+ }
  try{
-  const q=!p.im&&y<9||!r?c(Math.round(x/u*100)/100):y<4?c(Math.sign(x)*r):c(r*Math.cos(a),r*Math.sin(a));
-  drag.next=change(key,{...q,count:p.count});msg();preview(drag.next,B)
- }catch(e){msg(e.message,true)}
+  const next=change(key,{...q,count:p.count});
+  msg();drag.next=next;preview(next,B)
+ }catch(error){msg(error.message,true)}
 };
-$('zplot').onpointerup=()=>{const next=drag?.next;drag=null;if(next)finish(next);else refresh()};
-$('zplot').onpointercancel=()=>{drag=null;refresh()};
+plot.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const {next,B}=drag;drag=null;
+ if(next&&next.i!==null){heldPlane={m:next.m,B};finish(next)}
+ else{refresh();if(next)finish(next)}
+};
+plot.onpointercancel=plot.onlostpointercapture=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ drag=null;refresh();msg()
+};
 $('apply').onclick=()=>attempt(()=>{if([input(S.m),exactExpression(S.m)].includes($('expression').value))return msg('表达式未变更。');propose(model(parse($('expression').value)))});
 $('expression').onkeydown=e=>{
  if(e.key==='Enter')$('apply').click();
